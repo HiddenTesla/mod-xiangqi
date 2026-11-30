@@ -1,0 +1,54 @@
+// 全局共享类型定义。
+export type Side = "red" | "black";
+
+export type PieceType =
+  | "general"
+  | "advisor"
+  | "elephant"
+  | "horse"
+  | "chariot"
+  | "cannon"
+  | "soldier";
+
+export interface Piece {
+  id: string;
+  side: Side;
+  type: PieceType;
+  col: number;
+  row: number;
+  label: string;
+  sideName: string;
+}
+
+export interface Cell {
+  col: number;
+  row: number;
+}
+
+// 行优先的棋盘：grid[row][col]
+export type Grid = (Piece | null)[][];
+
+export interface Move {
+  col: number;
+  row: number;
+  capture: boolean;
+}
+
+// 伪合法走法 + 是否合法（legal=false 表示走后自家会被将军）
+export interface MoveHint extends Move {
+  legal: boolean;
+}
+
+export interface Attacker {
+  id: string;
+  type: PieceType;
+  col: number;
+  row: number;
+}
+
+// 前两种表示对局继续，后两种表示一方判负
+export type GameStatus =
+  | { status: "playing" | "check"; winner: null; loser: null }
+  | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
+
+export type EndReason = "capture" | "checkmate" | "stalemate";

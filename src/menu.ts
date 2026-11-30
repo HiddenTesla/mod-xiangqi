@@ -1,19 +1,25 @@
+import { requireElement } from "./dom";
 import {
   DEFAULT_FONT_ID,
   PIECE_FONTS,
   applyFont,
   getStoredFontId,
   saveFontId,
-} from "./fonts.js";
+} from "./fonts";
+
+interface FontDialogHandle {
+  open(): void;
+  setFont(fontId: string): void;
+}
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
-function createFontDialog() {
-  const dialog = document.querySelector("#font-dialog");
-  const form = document.querySelector("#font-form");
-  const optionsEl = document.querySelector("#font-options");
+function createFontDialog(): FontDialogHandle {
+  const dialog = requireElement<HTMLDialogElement>("#font-dialog");
+  const form = requireElement<HTMLFormElement>("#font-form");
+  const optionsEl = requireElement<HTMLElement>("#font-options");
   let currentId = getStoredFontId();
 
-  const renderOptions = (selectedId) => {
+  const renderOptions = (selectedId: string): void => {
     const options = PIECE_FONTS.map((font) => {
       const label = document.createElement("label");
       label.className = "font-option";
@@ -58,7 +64,9 @@ function createFontDialog() {
 
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "apply") return;
-    const checked = form.querySelector('input[name="piece-font"]:checked');
+    const checked = form.querySelector<HTMLInputElement>(
+      'input[name="piece-font"]:checked',
+    );
     if (!checked) return;
     currentId = applyFont(checked.value);
     saveFontId(currentId);
@@ -69,36 +77,39 @@ function createFontDialog() {
       renderOptions(currentId);
       dialog.showModal();
     },
-    setFont(fontId) {
+    setFont(fontId: string) {
       currentId = applyFont(fontId);
       saveFontId(currentId);
     },
   };
 }
 
-export function setupMenuBar() {
+export function setupMenuBar(): void {
   const fontDialog = createFontDialog();
-  const menubar = document.querySelector(".menubar");
-  const items = Array.from(menubar.querySelectorAll(".menubar__item"));
+  const menubar = requireElement<HTMLElement>(".menubar");
+  const items = Array.from(menubar.querySelectorAll<HTMLElement>(".menubar__item"));
 
-  const closeMenus = () => {
+  const closeMenus = (): void => {
     for (const item of items) {
       item.classList.remove("is-open");
-      item.querySelector(".menubar__button").setAttribute("aria-expanded", "false");
-      item.querySelector(".menu").hidden = true;
+      requireElement(".menubar__button", item).setAttribute(
+        "aria-expanded",
+        "false",
+      );
+      requireElement<HTMLElement>(".menu", item).hidden = true;
     }
   };
 
-  const openMenu = (item) => {
+  const openMenu = (item: HTMLElement): void => {
     item.classList.add("is-open");
-    item.querySelector(".menubar__button").setAttribute("aria-expanded", "true");
-    const menu = item.querySelector(".menu");
+    requireElement(".menubar__button", item).setAttribute("aria-expanded", "true");
+    const menu = requireElement<HTMLElement>(".menu", item);
     menu.hidden = false;
-    menu.querySelector(".menu__item")?.focus();
+    menu.querySelector<HTMLElement>(".menu__item")?.focus();
   };
 
   for (const item of items) {
-    const button = item.querySelector(".menubar__button");
+    const button = requireElement<HTMLButtonElement>(".menubar__button", item);
 
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -113,13 +124,18 @@ export function setupMenuBar() {
       if (!menubar.querySelector(".menubar__item.is-open")) return;
       closeMenus();
       item.classList.add("is-open");
-      item.querySelector(".menubar__button").setAttribute("aria-expanded", "true");
-      item.querySelector(".menu").hidden = false;
+      requireElement(".menubar__button", item).setAttribute(
+        "aria-expanded",
+        "true",
+      );
+      requireElement<HTMLElement>(".menu", item).hidden = false;
     });
   }
 
   menubar.addEventListener("click", (event) => {
-    const actionEl = event.target.closest("[data-action]");
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const actionEl = target.closest<HTMLElement>("[data-action]");
     if (!actionEl) return;
     closeMenus();
 
@@ -132,7 +148,10 @@ export function setupMenuBar() {
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (!event.target.closest(".menubar__item")) closeMenus();
+    const target = event.target;
+    if (target instanceof Element && !target.closest(".menubar__item")) {
+      closeMenus();
+    }
   });
 
   document.addEventListener("keydown", (event) => {

@@ -6,9 +6,10 @@ import {
   PAD,
   createBoardSvg,
   createInitialPosition,
-} from "./board.js";
-import { applyFont, getStoredFontId } from "./fonts.js";
-import { setupMenuBar } from "./menu.js";
+} from "./board";
+import { requireElement } from "./dom";
+import { applyFont, getStoredFontId } from "./fonts";
+import { setupMenuBar } from "./menu";
 import {
   createGrid,
   findCheckers,
@@ -17,26 +18,53 @@ import {
   isInside,
   otherSide,
   simulateMove,
-} from "./rules.js";
+} from "./rules";
+import type {
+  Attacker,
+  Cell,
+  EndReason,
+  Grid,
+  MoveHint,
+  Piece,
+  Side,
+} from "./types";
 
-const boardEl = document.querySelector("#board");
-const statusEl = document.querySelector("#status");
-const resultDialog = document.querySelector("#result-dialog");
-const resultTextEl = document.querySelector("#result-text");
-const resultDetailEl = document.querySelector("#result-detail");
+interface HintState {
+  move: Cell;
+  attackers: Attacker[];
+  pinned: boolean;
+}
 
-const SIDE_NAMES = {
+interface GameState {
+  grid: Grid;
+  turn: Side;
+  selected: Cell | null;
+  moves: MoveHint[];
+  lastMove: { from: Cell; to: Cell } | null;
+  check: boolean;
+  winner: Side | null;
+  endReason: EndReason | null;
+  hint: HintState | null;
+}
+
+const boardEl = requireElement<HTMLElement>("#board");
+const statusEl = requireElement<HTMLElement>("#status");
+const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
+const resultTextEl = requireElement<HTMLElement>("#result-text");
+const resultDetailEl = requireElement<HTMLElement>("#result-detail");
+
+const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
   black: "黑方",
 };
 
-const END_REASONS = {
+const END_REASONS: Record<EndReason, string> = {
   capture: "擒王",
   checkmate: "将死",
   stalemate: "困毙",
 };
 
-const END_DETAILS = {
+const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   capture: (loser) => `${SIDE_NAMES[loser]}的将/帥被擒`,
   checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无路可解`,
   stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动（困毙）`,
@@ -45,7 +73,7 @@ const END_DETAILS = {
 // 悬浮在送将点位上多久后显示攻击者
 const HINT_DELAY = 1000;
 
-const state = {
+const state: GameState = {
   grid: createGrid(createInitialPosition()),
   turn: "red",
   selected: null,
@@ -58,32 +86,32 @@ const state = {
   hint: null,
 };
 
-let markersEl;
-let piecesEl;
-let fxEl;
+let markersEl: HTMLElement;
+let piecesEl: HTMLElement;
+let fxEl: HTMLElement;
 let hintTimer = 0;
-let hintPendingKey = null;
+let hintPendingKey: string | null = null;
 
 // 棋盘坐标转容器内的百分比位置。
-function toPercentX(col) {
+function toPercentX(col: number): number {
   return ((PAD + col * CELL) / BOARD_WIDTH) * 100;
 }
 
-function toPercentY(row) {
+function toPercentY(row: number): number {
   return ((PAD + row * CELL) / BOARD_HEIGHT) * 100;
 }
 
-function isSameCell(a, b) {
-  return Boolean(a) && Boolean(b) && a.col === b.col && a.row === b.row;
+function isSameCell(a: Cell | null, b: Cell | null): boolean {
+  return a !== null && b !== null && a.col === b.col && a.row === b.row;
 }
 
-function createLayer(className) {
+function createLayer(className: string): HTMLElement {
   const el = document.createElement("div");
   el.className = `board__layer ${className}`;
   return el;
 }
 
-function setupBoard() {
+function setupBoard(): void {
   boardEl.replaceChildren();
 
   const svgWrap = createLayer("board__layer--board");
@@ -100,7 +128,7 @@ function setupBoard() {
   boardEl.append(fxEl);
 }
 
-function createPieceEl(piece) {
+function createPieceEl(piece: Piece): HTMLElement {
   const el = document.createElement("div");
   el.className = `piece piece--${piece.side}`;
   el.textContent = piece.label;
@@ -131,7 +159,7 @@ function createPieceEl(piece) {
   return el;
 }
 
-function createMarkerEl(move) {
+function createMarkerEl(move: MoveHint): HTMLElement {
   const el = document.createElement("div");
   el.className = move.legal ? "marker" : "marker marker--forbidden";
   el.style.left = `${toPercentX(move.col)}%`;
@@ -140,8 +168,8 @@ function createMarkerEl(move) {
   return el;
 }
 
-function renderPieces() {
-  const els = [];
+function renderPieces(): void {
+  const els: HTMLElement[] = [];
   for (const row of state.grid) {
     for (const piece of row) {
       if (piece) els.push(createPieceEl(piece));
@@ -150,7 +178,7 @@ function renderPieces() {
   piecesEl.replaceChildren(...els);
 }
 
-function renderMarkers() {
+function renderMarkers(): void {
   const els = state.moves
     .filter((move) => !move.capture)
     .map((move) => createMarkerEl(move));
@@ -158,15 +186,16 @@ function renderMarkers() {
 }
 
 // 送将点位提示：圈出所有正在攻击我方将/帥的棋子
-function renderAttackers() {
+function renderAttackers(): void {
   if (!state.hint) {
     fxEl.replaceChildren();
     return;
   }
 
-  const els = state.hint.attackers.map((attacker) => {
+  const hint = state.hint;
+  const els = hint.attackers.map((attacker) => {
     const el = document.createElement("div");
-    el.className = state.hint.pinned
+    el.className = hint.pinned
       ? "attacker-ring attacker-ring--pinned"
       : "attacker-ring";
     el.style.left = `${toPercentX(attacker.col)}%`;
@@ -177,21 +206,24 @@ function renderAttackers() {
 }
 
 // 点击送将点位后让被高亮的攻击者震动一下
-function shakeAttackers() {
+function shakeAttackers(): void {
   if (!state.hint) return;
 
   for (const ring of fxEl.querySelectorAll(".attacker-ring")) {
     ring.classList.add("is-shaking");
   }
   for (const attacker of state.hint.attackers) {
-    const el = piecesEl.querySelector(`[data-piece-id="${attacker.id}"]`);
+    const el = piecesEl.querySelector<HTMLElement>(
+      `[data-piece-id="${attacker.id}"]`,
+    );
     if (el) el.classList.add("is-shaking");
   }
 }
 
-function updateStatus() {
+function updateStatus(): void {
   if (state.winner) {
-    statusEl.textContent = `${SIDE_NAMES[state.winner]}胜 · ${END_REASONS[state.endReason]}`;
+    const reasonText = state.endReason ? ` · ${END_REASONS[state.endReason]}` : "";
+    statusEl.textContent = `${SIDE_NAMES[state.winner]}胜${reasonText}`;
     statusEl.dataset.turn = state.winner;
     statusEl.dataset.state = "over";
     return;
@@ -204,7 +236,7 @@ function updateStatus() {
   statusEl.dataset.state = state.check ? "check" : "playing";
 }
 
-function render() {
+function render(): void {
   renderPieces();
   renderMarkers();
   renderAttackers();
@@ -212,7 +244,7 @@ function render() {
 }
 
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
-function cellFromEvent(event) {
+function cellFromEvent(event: MouseEvent): Cell | null {
   const rect = boardEl.getBoundingClientRect();
   const x = ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH;
   const y = ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT;
@@ -226,7 +258,7 @@ function cellFromEvent(event) {
   return { col, row };
 }
 
-function clearHintTimer() {
+function clearHintTimer(): void {
   if (hintTimer) {
     window.clearTimeout(hintTimer);
     hintTimer = 0;
@@ -234,22 +266,23 @@ function clearHintTimer() {
   hintPendingKey = null;
 }
 
-function clearHint() {
+function clearHint(): void {
   clearHintTimer();
   if (!state.hint) return;
   state.hint = null;
   render();
 }
 
-function moveKey(move) {
+function moveKey(move: Cell): string {
   return `${move.col},${move.row}`;
 }
 
 // 计算走完这步后究竟有哪些棋子攻击我方将/帥
-function showHint(move, pinned) {
-  if (!state.selected) return;
+function showHint(move: MoveHint, pinned: boolean): void {
+  const selected = state.selected;
+  if (!selected) return;
 
-  const { grid: after } = simulateMove(state.grid, state.selected, move);
+  const { grid: after } = simulateMove(state.grid, selected, move);
   state.hint = {
     move: { col: move.col, row: move.row },
     attackers: findCheckers(after, state.turn),
@@ -260,12 +293,12 @@ function showHint(move, pinned) {
 }
 
 // 悬浮在送将点位上超过 HINT_DELAY 才提示
-function handleBoardHover(cell) {
+function handleBoardHover(cell: Cell | null): void {
   const move = cell
     ? state.moves.find(
         (candidate) => candidate.col === cell.col && candidate.row === cell.row,
       )
-    : null;
+    : undefined;
 
   if (!move || move.legal) {
     clearHintTimer();
@@ -294,15 +327,18 @@ function handleBoardHover(cell) {
   }, HINT_DELAY);
 }
 
-function selectPiece(cell) {
+function selectPiece(cell: Cell): void {
+  const piece = state.grid[cell.row][cell.col];
+  if (!piece) return;
+
   clearHintTimer();
   state.hint = null;
   state.selected = { col: cell.col, row: cell.row };
-  state.moves = getMoveHints(state.grid, state.grid[cell.row][cell.col]);
+  state.moves = getMoveHints(state.grid, piece);
   render();
 }
 
-function clearSelection() {
+function clearSelection(): void {
   clearHintTimer();
   if (!state.selected && !state.hint) return;
   state.hint = null;
@@ -312,7 +348,7 @@ function clearSelection() {
 }
 
 // 走完一步后判断：是否将军、是否无路可走（将死 / 困毙均判负）
-function evaluatePosition() {
+function evaluatePosition(): void {
   const result = getGameStatus(state.grid, state.turn);
   state.check = result.status === "check" || result.status === "checkmate";
 
@@ -323,17 +359,18 @@ function evaluatePosition() {
   }
 }
 
-function showResultDialog() {
-  const winner = state.winner;
-  const loser = otherSide(winner);
+function showResultDialog(): void {
+  const { winner, endReason } = state;
+  if (!winner || !endReason) return;
 
+  const loser = otherSide(winner);
   resultTextEl.textContent = `${SIDE_NAMES[winner]}胜`;
-  resultDetailEl.textContent = END_DETAILS[state.endReason](loser);
+  resultDetailEl.textContent = END_DETAILS[endReason](loser);
   resultDialog.returnValue = "";
   resultDialog.showModal();
 }
 
-function resetGame() {
+function resetGame(): void {
   clearHintTimer();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
@@ -345,12 +382,14 @@ function resetGame() {
     winner: null,
     endReason: null,
     hint: null,
-  });
+  } satisfies GameState);
   render();
 }
 
-function makeMove(from, to) {
+function makeMove(from: Cell, to: Cell): void {
   const piece = state.grid[from.row][from.col];
+  if (!piece) return;
+
   const captured = state.grid[to.row][to.col];
 
   state.grid[from.row][from.col] = null;
@@ -376,7 +415,7 @@ function makeMove(from, to) {
   render();
 }
 
-function handleBoardClick(event) {
+function handleBoardClick(event: MouseEvent): void {
   if (state.winner) return;
 
   const cell = cellFromEvent(event);
@@ -390,7 +429,8 @@ function handleBoardClick(event) {
   );
   if (move) {
     if (move.legal) {
-      makeMove(state.selected, cell);
+      const selected = state.selected;
+      if (selected) makeMove(selected, cell);
     } else {
       // 送将走法不执行，但点击可固定高亮攻击者并让其震动
       showHint(move, true);
@@ -407,7 +447,7 @@ function handleBoardClick(event) {
   clearSelection();
 }
 
-function handleBoardMove(event) {
+function handleBoardMove(event: MouseEvent): void {
   let cursor = "default";
   const cell = state.winner ? null : cellFromEvent(event);
   if (cell) {
@@ -426,7 +466,7 @@ function handleBoardMove(event) {
   if (!state.winner) handleBoardHover(cell);
 }
 
-function handleBoardLeave() {
+function handleBoardLeave(): void {
   clearHintTimer();
   if (state.hint && !state.hint.pinned) clearHint();
 }
@@ -447,6 +487,5 @@ setupMenuBar();
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面
-  window.__xiangqi = { state, render, evaluatePosition, resetGame };
+  Object.assign(window, { __xiangqi: { state, render, evaluatePosition, resetGame } });
 }
-

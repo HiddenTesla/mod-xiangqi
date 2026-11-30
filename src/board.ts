@@ -1,5 +1,7 @@
 // 棋盘几何与初始布局定义。
 // 坐标系统：以「格」为单位归一化，CELL 为每格在 SVG 中的用户单位长度。
+import type { Piece, PieceType, Side } from "./types";
+
 export const COLS = 9;
 export const ROWS = 10;
 export const CELL = 100;
@@ -15,15 +17,15 @@ const Y1 = PAD + (ROWS - 1) * CELL;
 const RIVER_Y = Y0 + 4.5 * CELL;
 
 // 棋盘坐标（列、行）转 SVG 坐标。
-export function toSvgX(col) {
+export function toSvgX(col: number): number {
   return X0 + col * CELL;
 }
 
-export function toSvgY(row) {
+export function toSvgY(row: number): number {
   return Y0 + row * CELL;
 }
 
-const PIECE_LABELS = {
+const PIECE_LABELS: Record<Side, Record<PieceType, string>> = {
   red: {
     general: "帥",
     advisor: "仕",
@@ -45,12 +47,12 @@ const PIECE_LABELS = {
   },
 };
 
-const SIDE_NAMES = {
+const SIDE_NAMES: Record<Side, string> = {
   red: "红",
   black: "黑",
 };
 
-const BACK_ROW = [
+const BACK_ROW: PieceType[] = [
   "chariot",
   "horse",
   "elephant",
@@ -63,11 +65,11 @@ const BACK_ROW = [
 ];
 
 // 生成初始局面。黑方在上（row 0），红方在下（row 9）。
-export function createInitialPosition() {
-  const pieces = [];
+export function createInitialPosition(): Piece[] {
+  const pieces: Piece[] = [];
   let seq = 0;
 
-  const add = (side, type, col, row) => {
+  const add = (side: Side, type: PieceType, col: number, row: number): void => {
     pieces.push({
       id: `${side}-${type}-${seq++}`,
       side,
@@ -92,20 +94,26 @@ export function createInitialPosition() {
   return pieces;
 }
 
-function line(x1, y1, x2, y2, cls = "") {
+function line(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  cls = "",
+): string {
   const classAttr = cls ? ` class="${cls}"` : "";
   return `<line${classAttr} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
 }
 
 // 炮位、兵位的小拐角标记。
-function positionMarks(col, row) {
+function positionMarks(col: number, row: number): string {
   const x = toSvgX(col);
   const y = toSvgY(row);
   const gap = 12;
   const len = 20;
-  const marks = [];
+  const marks: string[] = [];
 
-  const directions = [];
+  const directions: [number, number][] = [];
   if (col > 0) directions.push([-1, -1], [-1, 1]);
   if (col < COLS - 1) directions.push([1, -1], [1, 1]);
 
@@ -120,8 +128,8 @@ function positionMarks(col, row) {
 }
 
 // 生成整张棋盘的 SVG 字符串。
-export function createBoardSvg() {
-  const layers = [];
+export function createBoardSvg(): string {
+  const layers: string[] = [];
 
   layers.push(`<defs>
     <linearGradient id="board-wood" x1="0" y1="0" x2="0" y2="1">
@@ -135,7 +143,7 @@ export function createBoardSvg() {
     `<rect class="board__background" x="0" y="0" width="${BOARD_WIDTH}" height="${BOARD_HEIGHT}" rx="18" fill="url(#board-wood)" />`,
   );
 
-  const grid = [];
+  const grid: string[] = [];
   for (let row = 0; row < ROWS; row++) {
     grid.push(line(X0, toSvgY(row), X1, toSvgY(row)));
   }
@@ -157,7 +165,7 @@ export function createBoardSvg() {
 
   layers.push(`<g class="board__grid">${grid.join("")}</g>`);
 
-  const marks = [];
+  const marks: string[] = [];
   [2, 7].forEach((row) => {
     [1, 7].forEach((col) => marks.push(positionMarks(col, row)));
   });

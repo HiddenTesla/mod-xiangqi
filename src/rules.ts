@@ -1,14 +1,27 @@
-// 走法生成：只负责单个棋子的可行落点，不判断将军 / 将死。
-import { COLS, ROWS } from "./board.js";
+// 走法生成与局面判定。
+import { COLS, ROWS } from "./board";
+import type {
+  Attacker,
+  Cell,
+  GameStatus,
+  Grid,
+  Move,
+  MoveHint,
+  Piece,
+  PieceType,
+  Side,
+} from "./types";
 
-const ORTHOGONAL_DIRS = [
+type MoveGenerator = (grid: Grid, piece: Piece) => Move[];
+
+const ORTHOGONAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [-1, 0],
   [0, 1],
   [0, -1],
 ];
 
-const DIAGONAL_DIRS = [
+const DIAGONAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 1],
   [1, -1],
   [-1, 1],
@@ -25,46 +38,54 @@ const HORSE_STEPS = [
   { dx: 2, dy: -1, legX: 1, legY: 0 },
   { dx: -2, dy: 1, legX: -1, legY: 0 },
   { dx: -2, dy: -1, legX: -1, legY: 0 },
-];
+] as const;
 
 const ELEPHANT_STEPS = [
   { dx: 2, dy: 2 },
   { dx: 2, dy: -2 },
   { dx: -2, dy: 2 },
   { dx: -2, dy: -2 },
-];
+] as const;
 
-export function createGrid(pieces) {
-  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+export function createGrid(pieces: Piece[]): Grid {
+  const grid: Grid = Array.from({ length: ROWS }, () =>
+    Array.from({ length: COLS }, () => null as Piece | null),
+  );
   for (const piece of pieces) {
     grid[piece.row][piece.col] = piece;
   }
   return grid;
 }
 
-export function isInside(col, row) {
+export function isInside(col: number, row: number): boolean {
   return col >= 0 && col < COLS && row >= 0 && row < ROWS;
 }
 
-function isPalace(side, col, row) {
+function isPalace(side: Side, col: number, row: number): boolean {
   if (col < 3 || col > 5) return false;
   return side === "red" ? row >= 7 && row <= 9 : row >= 0 && row <= 2;
 }
 
-function isOwnHalf(side, row) {
+function isOwnHalf(side: Side, row: number): boolean {
   return side === "red" ? row >= 5 : row <= 4;
 }
 
-function isEnemy(piece, target) {
-  return Boolean(target) && target.side !== piece.side;
+function isEnemy(piece: Piece, target: Piece | null): boolean {
+  return target !== null && target.side !== piece.side;
 }
 
-function addMove(moves, piece, target, col, row) {
+function addMove(
+  moves: Move[],
+  piece: Piece,
+  target: Piece | null,
+  col: number,
+  row: number,
+): void {
   moves.push({ col, row, capture: isEnemy(piece, target) });
 }
 
-function chariotMoves(grid, piece) {
-  const moves = [];
+function chariotMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     let col = piece.col + dx;
     let row = piece.row + dy;
@@ -83,8 +104,8 @@ function chariotMoves(grid, piece) {
   return moves;
 }
 
-function horseMoves(grid, piece) {
-  const moves = [];
+function horseMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const step of HORSE_STEPS) {
     const legCol = piece.col + step.legX;
     const legRow = piece.row + step.legY;
@@ -101,8 +122,8 @@ function horseMoves(grid, piece) {
   return moves;
 }
 
-function elephantMoves(grid, piece) {
-  const moves = [];
+function elephantMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const step of ELEPHANT_STEPS) {
     const col = piece.col + step.dx;
     const row = piece.row + step.dy;
@@ -119,8 +140,8 @@ function elephantMoves(grid, piece) {
   return moves;
 }
 
-function advisorMoves(grid, piece) {
-  const moves = [];
+function advisorMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const [dx, dy] of DIAGONAL_DIRS) {
     const col = piece.col + dx;
     const row = piece.row + dy;
@@ -133,8 +154,8 @@ function advisorMoves(grid, piece) {
   return moves;
 }
 
-function generalMoves(grid, piece) {
-  const moves = [];
+function generalMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     const col = piece.col + dx;
     const row = piece.row + dy;
@@ -162,8 +183,8 @@ function generalMoves(grid, piece) {
   return moves;
 }
 
-function cannonMoves(grid, piece) {
-  const moves = [];
+function cannonMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     let col = piece.col + dx;
     let row = piece.row + dy;
@@ -192,10 +213,10 @@ function cannonMoves(grid, piece) {
   return moves;
 }
 
-function soldierMoves(grid, piece) {
-  const moves = [];
+function soldierMoves(grid: Grid, piece: Piece): Move[] {
+  const moves: Move[] = [];
   const forward = piece.side === "red" ? -1 : 1;
-  const steps = [[0, forward]];
+  const steps: [number, number][] = [[0, forward]];
 
   // 过河后可以左右移动
   const crossedRiver = piece.side === "red" ? piece.row <= 4 : piece.row >= 5;
@@ -213,7 +234,7 @@ function soldierMoves(grid, piece) {
   return moves;
 }
 
-const MOVE_GENERATORS = {
+const MOVE_GENERATORS: Record<PieceType, MoveGenerator> = {
   chariot: chariotMoves,
   horse: horseMoves,
   elephant: elephantMoves,
@@ -224,15 +245,15 @@ const MOVE_GENERATORS = {
 };
 
 // 返回 [{ col, row, capture }]
-export function getMoves(grid, piece) {
+export function getMoves(grid: Grid, piece: Piece): Move[] {
   return MOVE_GENERATORS[piece.type](grid, piece);
 }
 
-export function otherSide(side) {
+export function otherSide(side: Side): Side {
   return side === "red" ? "black" : "red";
 }
 
-export function findGeneral(grid, side) {
+export function findGeneral(grid: Grid, side: Side): Piece | null {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
@@ -245,19 +266,25 @@ export function findGeneral(grid, side) {
 }
 
 // 在棋盘副本上试走一步，返回新棋盘与被吃棋子，不改动原局面。
-export function simulateMove(grid, from, to) {
+export function simulateMove(
+  grid: Grid,
+  from: Cell,
+  to: Cell,
+): { grid: Grid; captured: Piece | null } {
   const next = grid.map((row) => row.slice());
   const piece = next[from.row][from.col];
   const captured = next[to.row][to.col];
+  if (!piece) return { grid: next, captured };
+
   next[from.row][from.col] = null;
   next[to.row][to.col] = { ...piece, col: to.col, row: to.row };
   return { grid: next, captured };
 }
 
 // 某一方被哪些棋子攻击（含白脸将，因为将/帥的走法本身就包含同列对吃）
-export function findCheckers(grid, side) {
+export function findCheckers(grid: Grid, side: Side): Attacker[] {
   const general = findGeneral(grid, side);
-  const attackers = [];
+  const attackers: Attacker[] = [];
   if (!general) return attackers;
 
   for (let row = 0; row < ROWS; row++) {
@@ -283,12 +310,12 @@ export function findCheckers(grid, side) {
   return attackers;
 }
 
-export function isInCheck(grid, side) {
+export function isInCheck(grid: Grid, side: Side): boolean {
   return findCheckers(grid, side).length > 0;
 }
 
 // 该步走完后自家是否会被将军（送将 / 被将而不解将）
-export function wouldLeaveInCheck(grid, piece, to) {
+export function wouldLeaveInCheck(grid: Grid, piece: Piece, to: Cell): boolean {
   const { grid: next } = simulateMove(
     grid,
     { col: piece.col, row: piece.row },
@@ -298,7 +325,7 @@ export function wouldLeaveInCheck(grid, piece, to) {
 }
 
 // 全部伪合法走法，附带 legal 标记（legal=false 表示会送将）
-export function getMoveHints(grid, piece) {
+export function getMoveHints(grid: Grid, piece: Piece): MoveHint[] {
   return getMoves(grid, piece).map((move) => ({
     ...move,
     legal: !wouldLeaveInCheck(grid, piece, move),
@@ -306,11 +333,11 @@ export function getMoveHints(grid, piece) {
 }
 
 // 只保留走完后自家不被将军的走法
-export function getLegalMoves(grid, piece) {
+export function getLegalMoves(grid: Grid, piece: Piece): MoveHint[] {
   return getMoveHints(grid, piece).filter((move) => move.legal);
 }
 
-export function hasAnyLegalMove(grid, side) {
+export function hasAnyLegalMove(grid: Grid, side: Side): boolean {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
@@ -322,7 +349,7 @@ export function hasAnyLegalMove(grid, side) {
 }
 
 // 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）
-export function getGameStatus(grid, side) {
+export function getGameStatus(grid: Grid, side: Side): GameStatus {
   const check = isInCheck(grid, side);
 
   if (hasAnyLegalMove(grid, side)) {
@@ -336,4 +363,3 @@ export function getGameStatus(grid, side) {
     loser: side,
   };
 }
-
