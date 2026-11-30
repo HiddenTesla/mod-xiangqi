@@ -16,6 +16,7 @@ import type {
 // 标准规则：所有开关关闭
 export const STANDARD_RULES: GameRules = {
   blackHorseFree: false,
+  blackStalemateDraw: false,
 };
 
 type MoveGenerator = (
@@ -392,7 +393,7 @@ export function hasAnyLegalMove(
   return false;
 }
 
-// 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）
+// 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）/ draw（和棋）
 export function getGameStatus(
   grid: Grid,
   side: Side,
@@ -404,7 +405,12 @@ export function getGameStatus(
     return { status: check ? "check" : "playing", winner: null, loser: null };
   }
 
-  // 无子可动即判负：被将军是将死，未被将军是困毙（象棋规则中和棋不存在）
+  // 自定义规则：黑方欠行时不判负，而是和棋
+  if (!check && side === "black" && rules.blackStalemateDraw) {
+    return { status: "draw", winner: null, loser: null };
+  }
+
+  // 无子可动即判负：被将军是将死，未被将军是困毙（标准规则下象棋无和棋）
   return {
     status: check ? "checkmate" : "stalemate",
     winner: otherSide(side),

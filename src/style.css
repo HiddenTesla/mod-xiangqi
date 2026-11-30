@@ -510,6 +510,11 @@ body {
   --status-color: #c3ccd6;
 }
 
+.game__status[data-turn="draw"] {
+  --status-color: #8b939c;
+  box-shadow: none;
+}
+
 .game__status[data-state="check"] {
   color: #f0b45a;
 }

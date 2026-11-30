@@ -50,14 +50,17 @@ export interface Attacker {
 export interface GameRules {
   // 黑马不受蹩脚（马腿）限制
   blackHorseFree: boolean;
+  // 黑方欠行（无子可动）时不判负，改为和棋
+  blackStalemateDraw: boolean;
 }
 
-// 前两种表示对局继续，后两种表示一方判负
+// 前两种表示对局继续，draw 为和棋，后两种表示一方判负
 export type GameStatus =
   | { status: "playing" | "check"; winner: null; loser: null }
+  | { status: "draw"; winner: null; loser: null }
   | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
 
-export type EndReason = "capture" | "checkmate" | "stalemate";
+export type EndReason = "capture" | "checkmate" | "stalemate" | "draw";
 
 // 一步棋的记录，供棋谱显示与悔棋使用
 export interface MoveRecord {

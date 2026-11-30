@@ -14,6 +14,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     name: "黑马不受蹩脚限制",
     note: "黑方的马不会被马腿挡住",
   },
+  {
+    key: "blackStalemateDraw",
+    name: "黑方欠行判和",
+    note: "黑方无子可动时不判负，改为和棋",
+  },
 ];
 
 export interface RulesEditor {

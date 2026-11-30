@@ -135,12 +135,14 @@ const END_REASONS: Record<EndReason, string> = {
   capture: "擒王",
   checkmate: "将死",
   stalemate: "困毙",
+  draw: "黑方欠行",
 };
 
 const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   capture: (loser) => `${SIDE_NAMES[loser]}的将/帥被擒`,
   checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无路可解`,
   stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动（困毙）`,
+  draw: () => "黑方无子可动（欠行），按自定义规则判和",
 };
 
 // 悬浮在送将点位上多久后显示攻击者
@@ -364,11 +366,23 @@ function updateStatus(): void {
     return;
   }
 
+  if (state.endReason === "draw") {
+    statusEl.textContent = `和棋 · ${END_REASONS.draw}`;
+    statusEl.dataset.turn = "draw";
+    statusEl.dataset.state = "over";
+    return;
+  }
+
   statusEl.textContent = state.check
     ? `${SIDE_NAMES[state.turn]}行棋 · 将军`
     : `${SIDE_NAMES[state.turn]}行棋`;
   statusEl.dataset.turn = state.turn;
   statusEl.dataset.state = state.check ? "check" : "playing";
+}
+
+// 对局是否已结束（分出胜负或和棋）
+function isGameOver(): boolean {
+  return state.winner !== null || state.endReason === "draw";
 }
 
 function render(): void {
@@ -522,10 +536,17 @@ function clearSelection(): void {
   render();
 }
 
-// 走完一步后判断：是否将军、是否无路可走（将死 / 困毙均判负）
+// 走完一步后判断：是否将军、是否无路可走（将死 / 困毙判负，或自定义规则下和棋）
 function evaluatePosition(): void {
   const result = getGameStatus(state.grid, state.turn, state.rules);
   state.check = result.status === "check" || result.status === "checkmate";
+
+  if (result.status === "draw") {
+    state.winner = null;
+    state.endReason = "draw";
+    showResultDialog();
+    return;
+  }
 
   if (result.winner) {
     state.winner = result.winner;
@@ -536,10 +557,10 @@ function evaluatePosition(): void {
 
 function showResultDialog(): void {
   const { winner, endReason } = state;
-  if (!winner || !endReason) return;
+  if (!endReason) return;
 
-  const loser = otherSide(winner);
-  resultTextEl.textContent = `${SIDE_NAMES[winner]}胜`;
+  const loser: Side = winner ? otherSide(winner) : state.turn;
+  resultTextEl.textContent = winner ? `${SIDE_NAMES[winner]}胜` : "和棋";
   resultDetailEl.textContent = END_DETAILS[endReason](loser);
   resultDialog.returnValue = "";
   resultDialog.showModal();
@@ -1202,7 +1223,7 @@ function handleBoardClick(event: MouseEvent): void {
     return;
   }
 
-  if (state.winner) return;
+  if (isGameOver()) return;
   if (!cell) {
     clearSelection();
     return;
@@ -1238,7 +1259,7 @@ function handleBoardMove(event: MouseEvent): void {
   }
 
   let cursor = "default";
-  const cell = state.winner ? null : cellFromEvent(event);
+  const cell = isGameOver() ? null : cellFromEvent(event);
   if (cell) {
     const move = state.moves.find(
       (candidate) => candidate.col === cell.col && candidate.row === cell.row,
@@ -1252,7 +1273,7 @@ function handleBoardMove(event: MouseEvent): void {
   }
   boardEl.style.cursor = cursor;
 
-  if (!state.winner) handleBoardHover(cell);
+  if (!isGameOver()) handleBoardHover(cell);
 }
 
 function handleBoardLeave(): void {
