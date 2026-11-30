@@ -1,0 +1,141 @@
+import {
+  DEFAULT_FONT_ID,
+  PIECE_FONTS,
+  applyFont,
+  getStoredFontId,
+  saveFontId,
+} from "./fonts.js";
+
+// 字体对话框：打开时渲染候选字体，确认后应用并持久化。
+function createFontDialog() {
+  const dialog = document.querySelector("#font-dialog");
+  const form = document.querySelector("#font-form");
+  const optionsEl = document.querySelector("#font-options");
+  let currentId = getStoredFontId();
+
+  const renderOptions = (selectedId) => {
+    const options = PIECE_FONTS.map((font) => {
+      const label = document.createElement("label");
+      label.className = "font-option";
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "piece-font";
+      input.value = font.id;
+      input.checked = font.id === selectedId;
+
+      const preview = document.createElement("span");
+      preview.className = "font-option__preview";
+      preview.style.fontFamily = font.stack;
+      preview.textContent = "車馬帥兵";
+
+      const name = document.createElement("span");
+      name.className = "font-option__name";
+      name.textContent = font.name;
+
+      const note = document.createElement("span");
+      note.className = "font-option__note";
+      note.textContent = font.note;
+
+      label.append(input, preview, name, note);
+      return label;
+    });
+    optionsEl.replaceChildren(...options);
+  };
+
+  dialog.addEventListener("click", (event) => {
+    // 点击遮罩层关闭
+    if (event.target === dialog) {
+      dialog.close("cancel");
+    }
+  });
+
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    dialog.close("cancel");
+  });
+
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue !== "apply") return;
+    const checked = form.querySelector('input[name="piece-font"]:checked');
+    if (!checked) return;
+    currentId = applyFont(checked.value);
+    saveFontId(currentId);
+  });
+
+  return {
+    open() {
+      renderOptions(currentId);
+      dialog.showModal();
+    },
+    setFont(fontId) {
+      currentId = applyFont(fontId);
+      saveFontId(currentId);
+    },
+  };
+}
+
+export function setupMenuBar() {
+  const fontDialog = createFontDialog();
+  const menubar = document.querySelector(".menubar");
+  const items = Array.from(menubar.querySelectorAll(".menubar__item"));
+
+  const closeMenus = () => {
+    for (const item of items) {
+      item.classList.remove("is-open");
+      item.querySelector(".menubar__button").setAttribute("aria-expanded", "false");
+      item.querySelector(".menu").hidden = true;
+    }
+  };
+
+  const openMenu = (item) => {
+    item.classList.add("is-open");
+    item.querySelector(".menubar__button").setAttribute("aria-expanded", "true");
+    const menu = item.querySelector(".menu");
+    menu.hidden = false;
+    menu.querySelector(".menu__item")?.focus();
+  };
+
+  for (const item of items) {
+    const button = item.querySelector(".menubar__button");
+
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = !item.classList.contains("is-open");
+      closeMenus();
+      if (willOpen) openMenu(item);
+    });
+
+    // 已有菜单展开时，鼠标移入其它一级菜单直接切换
+    item.addEventListener("pointerenter", () => {
+      if (item.classList.contains("is-open")) return;
+      if (!menubar.querySelector(".menubar__item.is-open")) return;
+      closeMenus();
+      item.classList.add("is-open");
+      item.querySelector(".menubar__button").setAttribute("aria-expanded", "true");
+      item.querySelector(".menu").hidden = false;
+    });
+  }
+
+  menubar.addEventListener("click", (event) => {
+    const actionEl = event.target.closest("[data-action]");
+    if (!actionEl) return;
+    closeMenus();
+
+    const action = actionEl.dataset.action;
+    if (action === "open-font-dialog") {
+      fontDialog.open();
+    } else if (action === "reset-font") {
+      fontDialog.setFont(DEFAULT_FONT_ID);
+    }
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!event.target.closest(".menubar__item")) closeMenus();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenus();
+  });
+}

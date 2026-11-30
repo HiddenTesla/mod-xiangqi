@@ -7,6 +7,8 @@ import {
   createBoardSvg,
   createInitialPosition,
 } from "./board.js";
+import { applyFont, getStoredFontId } from "./fonts.js";
+import { setupMenuBar } from "./menu.js";
 
 const boardEl = document.querySelector("#board");
 const statusEl = document.querySelector("#status");
@@ -55,3 +57,6 @@ function renderStatus(text) {
 
 renderBoard(createInitialPosition());
 renderStatus("红方先行");
+
+applyFont(getStoredFontId());
+setupMenuBar();

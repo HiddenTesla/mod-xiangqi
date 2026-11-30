@@ -7,13 +7,79 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <main class="app">
-      <header class="app__header">
-        <h1 class="app__title">中国象棋</h1>
-      </header>
-      <div class="board" id="board" aria-label="中国象棋棋盘"></div>
-      <footer class="app__status" id="status" aria-live="polite"></footer>
-    </main>
+    <div class="app">
+      <nav class="menubar" aria-label="主菜单">
+        <div class="menubar__item">
+          <button
+            type="button"
+            class="menubar__button"
+            id="menu-display-button"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="menu-display"
+          >
+            显示
+          </button>
+          <ul
+            class="menu"
+            id="menu-display"
+            role="menu"
+            aria-labelledby="menu-display-button"
+            hidden
+          >
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="open-font-dialog"
+              >
+                字体…
+              </button>
+            </li>
+            <li class="menu__separator" role="separator"></li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="reset-font"
+              >
+                恢复默认字体
+              </button>
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <main class="game">
+        <header class="game__header">
+          <h1 class="game__title">中国象棋</h1>
+        </header>
+        <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+        <footer class="game__status" id="status" aria-live="polite"></footer>
+      </main>
+    </div>
+
+    <dialog class="dialog" id="font-dialog" aria-labelledby="font-dialog-title">
+      <form class="dialog__form" id="font-form" method="dialog">
+        <h2 class="dialog__title" id="font-dialog-title">字体</h2>
+        <p class="dialog__hint">选择棋子使用的字体，仅使用本机已安装字体。</p>
+        <div
+          class="font-options"
+          id="font-options"
+          role="radiogroup"
+          aria-label="棋子字体"
+        ></div>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="cancel">取消</button>
+          <button type="submit" class="button button--primary" value="apply">
+            确定
+          </button>
+        </div>
+      </form>
+    </dialog>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

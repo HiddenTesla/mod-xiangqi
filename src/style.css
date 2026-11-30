@@ -17,16 +17,28 @@ body {
   color: #e8e2d4;
 }
 
+:root {
+  /* 棋子字体，由「显示 → 字体」对话框修改 */
+  --piece-font: "KaiTi", "STKaiti", "Kaiti SC", "Kaiti TC", "楷体", serif;
+  --piece-font-scale: 0.58;
+}
+
 .app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 20px;
-  padding: 28px 16px 48px;
 }
 
-.app__title {
+.game {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 16px 48px;
+}
+
+.game__title {
   margin: 0;
   font-size: 26px;
   font-weight: 600;
@@ -34,6 +46,95 @@ body {
   text-indent: 0.4em;
   color: #f0e6cf;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- 菜单栏 ---------- */
+
+.menubar {
+  display: flex;
+  gap: 2px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(8px);
+}
+
+.menubar__item {
+  position: relative;
+}
+
+.menubar__button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #d7cfbd;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menubar__button:hover,
+.menubar__item.is-open .menubar__button {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.menubar__button:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: -2px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 180px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #20272e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-index: 50;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu__item {
+  display: block;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #d7cfbd;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  outline: none;
+}
+
+.menu__separator {
+  height: 1px;
+  margin: 6px 4px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* ---------- 棋盘 ---------- */
@@ -107,8 +208,8 @@ body {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-family: "KaiTi", "STKaiti", "Kaiti SC", "SimSun", serif;
-  font-size: calc(var(--piece-size) * 0.58);
+  font-family: var(--piece-font);
+  font-size: calc(var(--piece-size) * var(--piece-font-scale));
   font-weight: 700;
   line-height: 1;
   background: radial-gradient(
@@ -142,8 +243,144 @@ body {
 
 /* ---------- 状态栏 ---------- */
 
-.app__status {
+.game__status {
   font-size: 15px;
   letter-spacing: 0.12em;
   color: #c9bfa8;
+}
+
+/* ---------- 对话框 ---------- */
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #232a31;
+  color: #e8e2d4;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.dialog::backdrop {
+  background: rgba(8, 12, 16, 0.6);
+  backdrop-filter: blur(3px);
+}
+
+.dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 22px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #f0e6cf;
+}
+
+.dialog__hint {
+  margin: 0;
+  font-size: 13px;
+  color: #9aa3ad;
+}
+
+.font-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.font-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.font-option:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.font-option:has(input:checked) {
+  border-color: #c8453c;
+  background: rgba(176, 46, 38, 0.16);
+}
+
+.font-option:has(input:focus-visible) {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+}
+
+.font-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.font-option__preview {
+  font-size: 26px;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  color: #f7eeda;
+  white-space: nowrap;
+}
+
+.font-option__name {
+  font-size: 14px;
+  color: #e8e2d4;
+}
+
+.font-option__note {
+  font-size: 12px;
+  color: #9aa3ad;
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.button {
+  appearance: none;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8e2d4;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.button:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+}
+
+.button--primary {
+  border-color: #c8453c;
+  background: #b02e26;
+  color: #ffffff;
+}
+
+.button--primary:hover {
+  background: #c8453c;
 }
