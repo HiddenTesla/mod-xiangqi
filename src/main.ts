@@ -103,6 +103,7 @@ const editInitialBtn = requireElement<HTMLButtonElement>("#edit-initial");
 const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
 const editWarningEl = requireElement<HTMLElement>("#edit-warning");
+const editNoticeEl = requireElement<HTMLElement>("#edit-notice");
 const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
 const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
 const editTurnButtons = Array.from(
@@ -611,12 +612,144 @@ function getEditIssues(): string[] {
   return issues;
 }
 
+// ---------- soft 检查：子力数量与仕相/兵卒位置（仅提示非标，不阻止完成） ----------
+
+const SOFT_LIMITS: { type: PieceType; limit: number }[] = [
+  { type: "advisor", limit: 2 },
+  { type: "elephant", limit: 2 },
+  { type: "horse", limit: 2 },
+  { type: "chariot", limit: 2 },
+  { type: "cannon", limit: 2 },
+  { type: "soldier", limit: 5 },
+];
+
+type Point = readonly [row: number, col: number];
+
+// 仕/士可站立的 5 个九宫交叉点
+const ADVISOR_POINTS: Record<Side, readonly Point[]> = {
+  red: [[7, 3], [7, 5], [8, 4], [9, 3], [9, 5]],
+  black: [[0, 3], [0, 5], [1, 4], [2, 3], [2, 5]],
+};
+
+// 相/象可站立的 7 个象眼点
+const ELEPHANT_POINTS: Record<Side, readonly Point[]> = {
+  red: [[9, 2], [9, 6], [7, 0], [7, 4], [7, 8], [5, 2], [5, 6]],
+  black: [[0, 2], [0, 6], [2, 0], [2, 4], [2, 8], [4, 2], [4, 6]],
+};
+
+function isOnPoint(points: readonly Point[], row: number, col: number): boolean {
+  return points.some(([r, c]) => r === row && c === col);
+}
+
+// 将/帥只能在己方九宫内（红 row 7-9，黑 row 0-2；列 3-5）
+function isInPalace(side: Side, row: number, col: number): boolean {
+  if (col < 3 || col > 5) return false;
+  return side === "red" ? row >= 7 : row <= 2;
+}
+
+// 兵/卒在己方半场只能位于奇数列（第 1/3/5/7/9 列，对应 0 基偶数列）
+function isSoldierFile(col: number): boolean {
+  return col % 2 === 0;
+}
+
+function getSoftIssues(): string[] {
+  const issues: string[] = [];
+  const counts: Record<Side, Partial<Record<PieceType, number>>> = {
+    red: {},
+    black: {},
+  };
+  const misplacedAdvisor: Record<Side, boolean> = { red: false, black: false };
+  const misplacedElephant: Record<Side, boolean> = { red: false, black: false };
+  const misplacedGeneral: Record<Side, boolean> = { red: false, black: false };
+  const badSoldierFile: Record<Side, boolean> = { red: false, black: false };
+  const stackedSoldiers: Record<Side, boolean> = { red: false, black: false };
+  const ownHalfSoldierFiles: Record<Side, Set<number>> = {
+    red: new Set(),
+    black: new Set(),
+  };
+
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = state.grid[row][col];
+      if (!piece) continue;
+      const { side, type } = piece;
+      counts[side][type] = (counts[side][type] ?? 0) + 1;
+
+      switch (type) {
+        case "general":
+          if (!isInPalace(side, row, col)) misplacedGeneral[side] = true;
+          break;
+        case "advisor":
+          if (!isOnPoint(ADVISOR_POINTS[side], row, col)) {
+            misplacedAdvisor[side] = true;
+          }
+          break;
+        case "elephant":
+          if (!isOnPoint(ELEPHANT_POINTS[side], row, col)) {
+            misplacedElephant[side] = true;
+          }
+          break;
+        case "soldier": {
+          // 红方己方半场为 row 5-9，黑方为 row 0-4
+          const inOwnHalf = side === "red" ? row >= 5 : row <= 4;
+          if (!inOwnHalf) break;
+          if (!isSoldierFile(col)) {
+            badSoldierFile[side] = true;
+          }
+          if (ownHalfSoldierFiles[side].has(col)) {
+            stackedSoldiers[side] = true;
+          } else {
+            ownHalfSoldierFiles[side].add(col);
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  for (const side of ["red", "black"] as const) {
+    for (const { type, limit } of SOFT_LIMITS) {
+      const count = counts[side][type] ?? 0;
+      if (count <= limit) continue;
+      const { label } = createPiece(side, type, 0, 0, "soft");
+      issues.push(`${SIDE_NAMES[side]}${label}超过 ${limit} 个`);
+    }
+
+    const advisorLabel = createPiece(side, "advisor", 0, 0, "soft").label;
+    const elephantLabel = createPiece(side, "elephant", 0, 0, "soft").label;
+    const soldierLabel = createPiece(side, "soldier", 0, 0, "soft").label;
+    const generalLabel = createPiece(side, "general", 0, 0, "soft").label;
+
+    if (misplacedGeneral[side]) {
+      issues.push(`${SIDE_NAMES[side]}${generalLabel}不在九宫内`);
+    }
+    if (misplacedAdvisor[side]) {
+      issues.push(`${SIDE_NAMES[side]}${advisorLabel}不在标准位置`);
+    }
+    if (misplacedElephant[side]) {
+      issues.push(`${SIDE_NAMES[side]}${elephantLabel}不在标准位置`);
+    }
+    if (badSoldierFile[side]) {
+      issues.push(`${SIDE_NAMES[side]}${soldierLabel}在己方半场不在奇数列`);
+    }
+    if (stackedSoldiers[side]) {
+      issues.push(`${SIDE_NAMES[side]}己方半场存在叠兵`);
+    }
+  }
+
+  return issues;
+}
+
 // 刷新编辑校验提示，并据此启用/禁用「完成」
 function syncEditIssues(): void {
   if (!edit.active) {
     editDoneBtn.disabled = false;
     editWarningEl.hidden = true;
     editWarningEl.textContent = "";
+    editNoticeEl.hidden = true;
+    editNoticeEl.textContent = "";
     return;
   }
 
@@ -624,6 +757,12 @@ function syncEditIssues(): void {
   editDoneBtn.disabled = issues.length > 0;
   editWarningEl.hidden = issues.length === 0;
   editWarningEl.textContent = issues.join("；");
+
+  // soft 检查：仅提示为非标局面，不禁用「完成」
+  const softIssues = getSoftIssues();
+  editNoticeEl.hidden = softIssues.length === 0;
+  editNoticeEl.textContent =
+    softIssues.length > 0 ? `非标局面：${softIssues.join("；")}` : "";
 }
 
 // 通用确认框：返回用户是否点击了「确定」

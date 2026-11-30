@@ -561,6 +561,21 @@ body {
   display: none;
 }
 
+.edit-panel__notice {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(224, 177, 99, 0.45);
+  border-radius: 8px;
+  background: rgba(224, 177, 99, 0.12);
+  color: #e8cf9c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.edit-panel__notice[hidden] {
+  display: none;
+}
+
 .edit-palette {
   display: flex;
   flex-wrap: wrap;
