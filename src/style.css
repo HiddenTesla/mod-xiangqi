@@ -194,11 +194,24 @@ body {
   font-weight: 600;
 }
 
-/* ---------- 棋子 ---------- */
+/* ---------- 走法提示 ---------- */
 
+.board__layer--markers,
 .board__layer--pieces {
   pointer-events: none;
 }
+
+.marker {
+  position: absolute;
+  width: calc(var(--cell) * 0.26);
+  height: calc(var(--cell) * 0.26);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(37, 94, 62, 0.55);
+  box-shadow: 0 0 0 max(1px, calc(var(--cell) * 0.02)) rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- 棋子 ---------- */
 
 .piece {
   position: absolute;
@@ -241,12 +254,52 @@ body {
   color: #22262b;
 }
 
+/* 被吃子的目标棋子：红圈提示 */
+.piece--capture::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  border: calc(var(--piece-size) * 0.05) solid rgba(179, 46, 38, 0.85);
+  box-shadow: 0 0 10px rgba(179, 46, 38, 0.4);
+}
+
+/* 上一步落点 */
+.piece--last {
+  outline: calc(var(--piece-size) * 0.035) solid rgba(96, 150, 210, 0.8);
+  outline-offset: calc(var(--piece-size) * 0.04);
+}
+
+/* 当前选中的棋子 */
+.piece--selected {
+  transform: translate(-50%, -50%) scale(1.06);
+  outline: calc(var(--piece-size) * 0.05) solid rgba(224, 177, 99, 0.95);
+  outline-offset: calc(var(--piece-size) * 0.04);
+  z-index: 2;
+}
+
 /* ---------- 状态栏 ---------- */
 
 .game__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
   letter-spacing: 0.12em;
   color: #c9bfa8;
+}
+
+.game__status::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--status-color, #b02e26);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.game__status[data-turn="black"] {
+  --status-color: #c3ccd6;
 }
 
 /* ---------- 对话框 ---------- */
