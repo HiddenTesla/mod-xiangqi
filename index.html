@@ -49,6 +49,27 @@
                 重新开始
               </button>
             </li>
+            <li class="menu__separator" role="separator"></li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="export-fen"
+              >
+                导出 FEN…
+              </button>
+            </li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="import-fen"
+              >
+                导入 FEN…
+              </button>
+            </li>
           </ul>
         </div>
         <div class="menubar__item">
@@ -149,6 +170,27 @@
           <button type="submit" class="button" value="close">关闭</button>
           <button type="submit" class="button button--primary" value="restart">
             再来一局
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="fen-dialog" aria-labelledby="fen-title">
+      <form class="dialog__form" id="fen-form" method="dialog">
+        <h2 class="dialog__title" id="fen-title">FEN</h2>
+        <p class="dialog__hint" id="fen-hint"></p>
+        <textarea
+          class="dialog__textarea"
+          id="fen-text"
+          rows="4"
+          spellcheck="false"
+          aria-label="FEN 文本"
+        ></textarea>
+        <p class="dialog__error" id="fen-error" role="alert" hidden></p>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="cancel">关闭</button>
+          <button type="button" class="button button--primary" id="fen-confirm">
+            复制
           </button>
         </div>
       </form>

@@ -598,6 +598,31 @@ body {
   color: #9aa3ad;
 }
 
+.dialog__textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #e8e2d4;
+  font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.dialog__textarea:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 1px;
+}
+
+.dialog__error {
+  margin: 0;
+  font-size: 13px;
+  color: #f08c84;
+}
+
 .result__text {
   margin: 0;
   font-size: 24px;

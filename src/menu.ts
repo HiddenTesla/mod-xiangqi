@@ -15,6 +15,8 @@ interface FontDialogHandle {
 export interface MenuActions {
   undo?: () => void;
   restart?: () => void;
+  exportFen?: () => void;
+  importFen?: () => void;
 }
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
@@ -166,6 +168,12 @@ export function setupMenuBar(actions: MenuActions = {}): void {
         break;
       case "restart":
         actions.restart?.();
+        break;
+      case "export-fen":
+        actions.exportFen?.();
+        break;
+      case "import-fen":
+        actions.importFen?.();
         break;
       default:
         break;

@@ -8,6 +8,7 @@ import {
   createInitialPosition,
 } from "./board";
 import { requireElement } from "./dom";
+import { parseFen, toFen } from "./fen";
 import { applyFont, getStoredFontId } from "./fonts";
 import { setupMenuBar } from "./menu";
 import { formatMove } from "./notation";
@@ -58,6 +59,13 @@ const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
 const resultTextEl = requireElement<HTMLElement>("#result-text");
 const resultDetailEl = requireElement<HTMLElement>("#result-detail");
+
+const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
+const fenTitleEl = requireElement<HTMLElement>("#fen-title");
+const fenHintEl = requireElement<HTMLElement>("#fen-hint");
+const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
+const fenErrorEl = requireElement<HTMLElement>("#fen-error");
+const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
 
 const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
@@ -448,6 +456,81 @@ function resetGame(): void {
   render();
 }
 
+type FenMode = "export" | "import";
+
+let fenMode: FenMode = "export";
+let fenButtonTimer = 0;
+
+function openFenDialog(mode: FenMode): void {
+  fenMode = mode;
+  const exporting = mode === "export";
+
+  fenTitleEl.textContent = exporting ? "导出 FEN" : "导入 FEN";
+  fenHintEl.textContent = exporting
+    ? "当前局面的 FEN，可复制保存或分享。"
+    : "粘贴 FEN 后点击「导入」，将替换当前局面（不做合法性校验）。";
+  fenTextEl.readOnly = exporting;
+  fenTextEl.value = exporting ? toFen(state.grid, state.turn) : "";
+  fenErrorEl.hidden = true;
+  fenErrorEl.textContent = "";
+  fenConfirmBtn.textContent = exporting ? "复制" : "导入";
+
+  fenDialog.showModal();
+  fenTextEl.focus();
+  if (exporting) fenTextEl.select();
+}
+
+// 导入局面：清空棋谱与胜负状态，按 FEN 重建
+function applyPosition(grid: Grid, turn: Side): void {
+  clearHintTimer();
+  Object.assign(state, {
+    grid,
+    turn,
+    selected: null,
+    moves: [],
+    lastMove: null,
+    history: [],
+    winner: null,
+    endReason: null,
+    hint: null,
+    check: isInCheck(grid, turn),
+  } satisfies GameState);
+  render();
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    fenTextEl.select();
+    return document.execCommand("copy");
+  }
+}
+
+function handleFenConfirm(): void {
+  if (fenMode === "export") {
+    void copyText(fenTextEl.value).then((ok) => {
+      fenConfirmBtn.textContent = ok ? "已复制" : "复制失败";
+      window.clearTimeout(fenButtonTimer);
+      fenButtonTimer = window.setTimeout(() => {
+        fenConfirmBtn.textContent = "复制";
+      }, 1200);
+    });
+    return;
+  }
+
+  const result = parseFen(fenTextEl.value);
+  if (!result.ok) {
+    fenErrorEl.textContent = result.error;
+    fenErrorEl.hidden = false;
+    return;
+  }
+
+  applyPosition(result.grid, result.turn);
+  fenDialog.close("imported");
+}
+
 function makeMove(from: Cell, to: Cell): void {
   const piece = state.grid[from.row][from.col];
   if (!piece) return;
@@ -582,6 +665,7 @@ boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
 boardEl.addEventListener("mouseleave", handleBoardLeave);
 undoButton.addEventListener("click", undoMove);
+fenConfirmBtn.addEventListener("click", handleFenConfirm);
 
 resultDialog.addEventListener("close", () => {
   if (resultDialog.returnValue === "restart") resetGame();
@@ -597,7 +681,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 applyFont(getStoredFontId());
-setupMenuBar({ undo: undoMove, restart: resetGame });
+setupMenuBar({
+  undo: undoMove,
+  restart: resetGame,
+  exportFen: () => openFenDialog("export"),
+  importFen: () => openFenDialog("import"),
+});
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面

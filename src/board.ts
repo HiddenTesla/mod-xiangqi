@@ -64,21 +64,32 @@ const BACK_ROW: PieceType[] = [
   "chariot",
 ];
 
+// 生成单个棋子（初始布局与 FEN 导入共用）。
+export function createPiece(
+  side: Side,
+  type: PieceType,
+  col: number,
+  row: number,
+  id: string,
+): Piece {
+  return {
+    id,
+    side,
+    type,
+    col,
+    row,
+    label: PIECE_LABELS[side][type],
+    sideName: SIDE_NAMES[side],
+  };
+}
+
 // 生成初始局面。黑方在上（row 0），红方在下（row 9）。
 export function createInitialPosition(): Piece[] {
   const pieces: Piece[] = [];
   let seq = 0;
 
   const add = (side: Side, type: PieceType, col: number, row: number): void => {
-    pieces.push({
-      id: `${side}-${type}-${seq++}`,
-      side,
-      type,
-      col,
-      row,
-      label: PIECE_LABELS[side][type],
-      sideName: SIDE_NAMES[side],
-    });
+    pieces.push(createPiece(side, type, col, row, `${side}-${type}-${seq++}`));
   };
 
   // 黑方
