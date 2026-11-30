@@ -321,3 +321,19 @@ export function hasAnyLegalMove(grid, side) {
   return false;
 }
 
+// 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）
+export function getGameStatus(grid, side) {
+  const check = isInCheck(grid, side);
+
+  if (hasAnyLegalMove(grid, side)) {
+    return { status: check ? "check" : "playing", winner: null, loser: null };
+  }
+
+  // 无子可动即判负：被将军是将死，未被将军是困毙（象棋规则中和棋不存在）
+  return {
+    status: check ? "checkmate" : "stalemate",
+    winner: otherSide(side),
+    loser: side,
+  };
+}
+

@@ -12,9 +12,8 @@ import { setupMenuBar } from "./menu.js";
 import {
   createGrid,
   findCheckers,
+  getGameStatus,
   getMoveHints,
-  hasAnyLegalMove,
-  isInCheck,
   isInside,
   otherSide,
   simulateMove,
@@ -22,6 +21,9 @@ import {
 
 const boardEl = document.querySelector("#board");
 const statusEl = document.querySelector("#status");
+const resultDialog = document.querySelector("#result-dialog");
+const resultTextEl = document.querySelector("#result-text");
+const resultDetailEl = document.querySelector("#result-detail");
 
 const SIDE_NAMES = {
   red: "红方",
@@ -32,6 +34,12 @@ const END_REASONS = {
   capture: "擒王",
   checkmate: "将死",
   stalemate: "困毙",
+};
+
+const END_DETAILS = {
+  capture: (loser) => `${SIDE_NAMES[loser]}的将/帥被擒`,
+  checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无路可解`,
+  stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动（困毙）`,
 };
 
 // 悬浮在送将点位上多久后显示攻击者
@@ -303,13 +311,42 @@ function clearSelection() {
   render();
 }
 
-// 走完一步后判断：是否将军、是否无路可走（将死 / 困斃）
+// 走完一步后判断：是否将军、是否无路可走（将死 / 困毙均判负）
 function evaluatePosition() {
-  state.check = isInCheck(state.grid, state.turn);
-  if (!hasAnyLegalMove(state.grid, state.turn)) {
-    state.winner = otherSide(state.turn);
-    state.endReason = state.check ? "checkmate" : "stalemate";
+  const result = getGameStatus(state.grid, state.turn);
+  state.check = result.status === "check" || result.status === "checkmate";
+
+  if (result.winner) {
+    state.winner = result.winner;
+    state.endReason = result.status;
+    showResultDialog();
   }
+}
+
+function showResultDialog() {
+  const winner = state.winner;
+  const loser = otherSide(winner);
+
+  resultTextEl.textContent = `${SIDE_NAMES[winner]}胜`;
+  resultDetailEl.textContent = END_DETAILS[state.endReason](loser);
+  resultDialog.returnValue = "";
+  resultDialog.showModal();
+}
+
+function resetGame() {
+  clearHintTimer();
+  Object.assign(state, {
+    grid: createGrid(createInitialPosition()),
+    turn: "red",
+    selected: null,
+    moves: [],
+    lastMove: null,
+    check: false,
+    winner: null,
+    endReason: null,
+    hint: null,
+  });
+  render();
 }
 
 function makeMove(from, to) {
@@ -401,6 +438,15 @@ boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
 boardEl.addEventListener("mouseleave", handleBoardLeave);
 
+resultDialog.addEventListener("close", () => {
+  if (resultDialog.returnValue === "restart") resetGame();
+});
+
 applyFont(getStoredFontId());
 setupMenuBar();
+
+if (import.meta.env.DEV) {
+  // 开发期调试入口，便于构造将死 / 困毙局面
+  window.__xiangqi = { state, render, evaluatePosition, resetGame };
+}
 

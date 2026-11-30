@@ -490,6 +490,20 @@ body {
   color: #9aa3ad;
 }
 
+.result__text {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #f3d9a4;
+}
+
+.result__detail {
+  margin: 0;
+  font-size: 13px;
+  color: #9aa3ad;
+}
+
 .font-options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
