@@ -19,6 +19,11 @@ export const RULE_OPTIONS: readonly RuleOption[] = [
     name: "黑方欠行判和",
     note: "黑方无子可动时不判负，改为和棋",
   },
+  {
+    key: "blackFacingAllowed",
+    name: "黑方可将帅见面",
+    note: "黑方走成将帅见面按照将处理，红方须解将",
+  },
 ];
 
 export interface RulesEditor {

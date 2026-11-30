@@ -52,6 +52,8 @@ export interface GameRules {
   blackHorseFree: boolean;
   // 黑方欠行（无子可动）时不判负，改为和棋
   blackStalemateDraw: boolean;
+  // 黑方可以走成「将帅见面」，该局面视为黑方照将（红方不能无视）
+  blackFacingAllowed: boolean;
 }
 
 // 前两种表示对局继续，draw 为和棋，后两种表示一方判负

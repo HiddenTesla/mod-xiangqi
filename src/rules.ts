@@ -17,6 +17,7 @@ import type {
 export const STANDARD_RULES: GameRules = {
   blackHorseFree: false,
   blackStalemateDraw: false,
+  blackFacingAllowed: false,
 };
 
 type MoveGenerator = (
@@ -170,7 +171,7 @@ function advisorMoves(grid: Grid, piece: Piece): Move[] {
   return moves;
 }
 
-function generalMoves(grid: Grid, piece: Piece): Move[] {
+function generalMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
   const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     const col = piece.col + dx;
@@ -183,6 +184,10 @@ function generalMoves(grid: Grid, piece: Piece): Move[] {
   }
 
   // 白脸将：同一列且中间无子时可直接吃对方将
+  // 自定义规则下：黑方的将/帥走法保留（使黑方走成见面时能照将），
+  // 红方的飞将走法取消——红方不能用将/帥去「吃」黑将，只能垫子或逃帅解将。
+  if (rules.blackFacingAllowed && piece.side === "red") return moves;
+
   for (const dy of [1, -1]) {
     let row = piece.row + dy;
     while (isInside(piece.col, row)) {
