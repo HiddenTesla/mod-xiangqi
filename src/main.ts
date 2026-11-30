@@ -14,7 +14,12 @@ import { requireElement } from "./dom";
 import { parseFen, toFen } from "./fen";
 import { applyFont, getStoredFontId } from "./fonts";
 import { setupMenuBar } from "./menu";
-import { formatMove } from "./notation";
+import {
+  NOTATION_STYLE_NAMES,
+  formatHistory,
+  type FormattedMove,
+  type NotationStyle,
+} from "./notation";
 import {
   STANDARD_RULES,
   createGrid,
@@ -58,6 +63,8 @@ interface GameState {
   hint: HintState | null;
   history: MoveRecord[];
   rules: GameRules;
+  // 棋谱渲染方式：中文 / WXF / UCI
+  notationStyle: NotationStyle;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -88,6 +95,8 @@ const gameEl = requireElement<HTMLElement>(".game");
 const statusEl = requireElement<HTMLElement>("#status");
 const rulesListEl = requireElement<HTMLElement>("#rules-list");
 const movesEl = requireElement<HTMLElement>("#moves");
+const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
+const movesStyleButtons: HTMLButtonElement[] = [];
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
 const resultTextEl = requireElement<HTMLElement>("#result-text");
@@ -161,6 +170,7 @@ const state: GameState = {
   hint: null,
   history: [],
   rules: { ...STANDARD_RULES },
+  notationStyle: "chinese",
 };
 
 const edit: EditState = {
@@ -304,16 +314,16 @@ function shakeAttackers(): void {
 }
 
 function createMoveEl(
-  record: MoveRecord | undefined,
+  move: FormattedMove | undefined,
   side: Side,
   isLatest: boolean,
 ): HTMLElement {
   const el = document.createElement("span");
   el.className = `moves__san moves__san--${side}`;
-  if (!record) return el;
+  if (!move) return el;
 
-  el.textContent = record.wxf;
-  el.dataset.uci = record.uci;
+  el.textContent = move[state.notationStyle];
+  el.dataset.uci = move.uci;
   if (isLatest) el.classList.add("is-latest");
   return el;
 }
@@ -322,6 +332,7 @@ function createMoveEl(
 function renderMoves(): void {
   const rows: HTMLElement[] = [];
   const history = state.history;
+  const moves = formatHistory(history, state.grid);
 
   for (let i = 0; i < history.length; i += 2) {
     const row = document.createElement("li");
@@ -332,9 +343,9 @@ function renderMoves(): void {
     no.textContent = `${i / 2 + 1}.`;
     row.append(no);
 
-    row.append(createMoveEl(history[i], "red", i === history.length - 1));
+    row.append(createMoveEl(moves[i], "red", i === history.length - 1));
     row.append(
-      createMoveEl(history[i + 1], "black", i + 1 === history.length - 1),
+      createMoveEl(moves[i + 1], "black", i + 1 === history.length - 1),
     );
     rows.push(row);
   }
@@ -348,6 +359,36 @@ function renderMoves(): void {
 
   movesEl.replaceChildren(...rows);
   movesEl.scrollTop = movesEl.scrollHeight;
+}
+
+// 记谱方式切换按钮（中文 / WXF / UCI）
+function setupNotationStyles(): void {
+  for (const style of ["chinese", "wxf", "uci"] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "moves__style";
+    button.dataset.notation = style;
+    button.textContent = NOTATION_STYLE_NAMES[style];
+    button.addEventListener("click", () => setNotationStyle(style));
+    movesStyleButtons.push(button);
+  }
+  movesStylesEl.replaceChildren(...movesStyleButtons);
+}
+
+// 同步记谱方式按钮的按下状态
+function syncNotationButtons(): void {
+  for (const button of movesStyleButtons) {
+    const active = button.dataset.notation === state.notationStyle;
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+
+// 切换记谱方式：只影响显示，历史记录里不存文本
+function setNotationStyle(style: NotationStyle): void {
+  if (state.notationStyle === style) return;
+  state.notationStyle = style;
+  syncNotationButtons();
+  renderMoves();
 }
 
 function updateStatus(): void {
@@ -581,6 +622,8 @@ function resetGame(rules: GameRules = state.rules): void {
     hint: null,
     history: [],
     rules: { ...rules },
+    // 记谱方式是界面偏好，重新开局时保留
+    notationStyle: state.notationStyle,
   } satisfies GameState);
   render();
 }
@@ -1148,15 +1191,12 @@ function makeMove(from: Cell, to: Cell): void {
   if (!piece) return;
 
   const captured = state.grid[to.row][to.col];
-  const { uci, wxf } = formatMove(state.grid, piece, from, to);
   state.history.push({
     side: piece.side,
     type: piece.type,
     from: { col: from.col, row: from.row },
     to: { col: to.col, row: to.row },
     captured,
-    wxf,
-    uci,
   });
 
   state.grid[from.row][from.col] = null;
@@ -1283,7 +1323,9 @@ function handleBoardLeave(): void {
 
 setupEditPanel();
 setupBoard();
+setupNotationStyles();
 render();
+syncNotationButtons();
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);

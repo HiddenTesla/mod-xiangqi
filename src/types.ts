@@ -64,15 +64,12 @@ export type GameStatus =
 
 export type EndReason = "capture" | "checkmate" | "stalemate" | "draw";
 
-// 一步棋的记录，供棋谱显示与悔棋使用
+// 一步棋的记录，供棋谱显示与悔棋使用。
+// 记谱文本不在这里存，由 formatHistory() 回放局面后按所选记谱方式渲染。
 export interface MoveRecord {
   side: Side;
   type: PieceType;
   from: Cell;
   to: Cell;
   captured: Piece | null;
-  // WXF 标准记谱，如 "C2.5"
-  wxf: string;
-  // ICCS/UCCI 纯坐标，如 "h2e2"
-  uci: string;
 }
