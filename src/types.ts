@@ -46,6 +46,12 @@ export interface Attacker {
   row: number;
 }
 
+// 自定义走法规则开关
+export interface GameRules {
+  // 黑马不受蹩脚（马腿）限制
+  blackHorseFree: boolean;
+}
+
 // 前两种表示对局继续，后两种表示一方判负
 export type GameStatus =
   | { status: "playing" | "check"; winner: null; loser: null }

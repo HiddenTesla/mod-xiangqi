@@ -63,6 +63,46 @@ body {
   width: var(--board-w);
 }
 
+/* ---------- 当前规则面板（棋盘左侧） ---------- */
+
+.rules-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 156px;
+  padding: 10px 12px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.rules-panel__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: #8b939c;
+}
+
+.rules-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.rules-panel__item {
+  color: #e8e2d4;
+}
+
+.rules-panel__item--empty {
+  color: #6f7780;
+}
+
 .game__title {
   margin: 0;
   font-size: 26px;
@@ -546,6 +586,34 @@ body {
   outline-offset: 1px;
 }
 
+.edit-rules {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-rules__label {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #9aa3ad;
+}
+
+.rule-options.rule-options--inline {
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.rule-options--inline .rule-option {
+  flex: 1 1 200px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
 .edit-panel__warning {
   margin: 0;
   padding: 7px 10px;
@@ -749,7 +817,19 @@ body {
     align-items: center;
   }
 
+  .rules-panel {
+    order: 2;
+    width: var(--board-w);
+  }
+
+  .rules-panel__list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+
   .moves {
+    order: 3;
     width: var(--board-w);
     height: auto;
     max-height: 132px;
@@ -896,6 +976,65 @@ body {
 }
 
 .font-option__note {
+  font-size: 12px;
+  color: #9aa3ad;
+}
+
+.rule-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0;
+}
+
+.rule-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.rule-option:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rule-option:has(input:checked) {
+  border-color: #c8453c;
+  background: rgba(176, 46, 38, 0.16);
+}
+
+.rule-option:has(input:focus-visible) {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+}
+
+.rule-option input {
+  margin: 2px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #c8453c;
+  cursor: pointer;
+}
+
+.rule-option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-option__name {
+  font-size: 14px;
+  color: #e8e2d4;
+}
+
+.rule-option__note {
   font-size: 12px;
   color: #9aa3ad;
 }

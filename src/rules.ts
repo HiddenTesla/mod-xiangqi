@@ -3,6 +3,7 @@ import { COLS, ROWS } from "./board";
 import type {
   Attacker,
   Cell,
+  GameRules,
   GameStatus,
   Grid,
   Move,
@@ -12,7 +13,16 @@ import type {
   Side,
 } from "./types";
 
-type MoveGenerator = (grid: Grid, piece: Piece) => Move[];
+// 标准规则：所有开关关闭
+export const STANDARD_RULES: GameRules = {
+  blackHorseFree: false,
+};
+
+type MoveGenerator = (
+  grid: Grid,
+  piece: Piece,
+  rules: GameRules,
+) => Move[];
 
 const ORTHOGONAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
@@ -104,16 +114,21 @@ function chariotMoves(grid: Grid, piece: Piece): Move[] {
   return moves;
 }
 
-function horseMoves(grid: Grid, piece: Piece): Move[] {
+function horseMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
   const moves: Move[] = [];
-  for (const step of HORSE_STEPS) {
-    const legCol = piece.col + step.legX;
-    const legRow = piece.row + step.legY;
-    if (!isInside(legCol, legRow) || grid[legRow][legCol]) continue;
+  // 自定义规则：黑马可以忽略马腿（但目标格仍需在盘内）
+  const ignoreLeg = piece.side === "black" && rules.blackHorseFree;
 
+  for (const step of HORSE_STEPS) {
     const col = piece.col + step.dx;
     const row = piece.row + step.dy;
     if (!isInside(col, row)) continue;
+
+    if (!ignoreLeg) {
+      const legCol = piece.col + step.legX;
+      const legRow = piece.row + step.legY;
+      if (!isInside(legCol, legRow) || grid[legRow][legCol]) continue;
+    }
 
     const target = grid[row][col];
     if (target && target.side === piece.side) continue;
@@ -245,8 +260,12 @@ const MOVE_GENERATORS: Record<PieceType, MoveGenerator> = {
 };
 
 // 返回 [{ col, row, capture }]
-export function getMoves(grid: Grid, piece: Piece): Move[] {
-  return MOVE_GENERATORS[piece.type](grid, piece);
+export function getMoves(
+  grid: Grid,
+  piece: Piece,
+  rules: GameRules = STANDARD_RULES,
+): Move[] {
+  return MOVE_GENERATORS[piece.type](grid, piece, rules);
 }
 
 export function otherSide(side: Side): Side {
@@ -282,7 +301,11 @@ export function simulateMove(
 }
 
 // 某一方被哪些棋子攻击（含白脸将，因为将/帥的走法本身就包含同列对吃）
-export function findCheckers(grid: Grid, side: Side): Attacker[] {
+export function findCheckers(
+  grid: Grid,
+  side: Side,
+  rules: GameRules = STANDARD_RULES,
+): Attacker[] {
   const general = findGeneral(grid, side);
   const attackers: Attacker[] = [];
   if (!general) return attackers;
@@ -292,7 +315,7 @@ export function findCheckers(grid: Grid, side: Side): Attacker[] {
       const piece = grid[row][col];
       if (!piece || piece.side === side) continue;
 
-      const attacks = MOVE_GENERATORS[piece.type](grid, piece);
+      const attacks = MOVE_GENERATORS[piece.type](grid, piece, rules);
       const hitsGeneral = attacks.some(
         (move) =>
           move.capture && move.col === general.col && move.row === general.row,
@@ -310,49 +333,74 @@ export function findCheckers(grid: Grid, side: Side): Attacker[] {
   return attackers;
 }
 
-export function isInCheck(grid: Grid, side: Side): boolean {
-  return findCheckers(grid, side).length > 0;
+export function isInCheck(
+  grid: Grid,
+  side: Side,
+  rules: GameRules = STANDARD_RULES,
+): boolean {
+  return findCheckers(grid, side, rules).length > 0;
 }
 
 // 该步走完后自家是否会被将军（送将 / 被将而不解将）
-export function wouldLeaveInCheck(grid: Grid, piece: Piece, to: Cell): boolean {
+export function wouldLeaveInCheck(
+  grid: Grid,
+  piece: Piece,
+  to: Cell,
+  rules: GameRules = STANDARD_RULES,
+): boolean {
   const { grid: next } = simulateMove(
     grid,
     { col: piece.col, row: piece.row },
     to,
   );
-  return isInCheck(next, piece.side);
+  return isInCheck(next, piece.side, rules);
 }
 
 // 全部伪合法走法，附带 legal 标记（legal=false 表示会送将）
-export function getMoveHints(grid: Grid, piece: Piece): MoveHint[] {
-  return getMoves(grid, piece).map((move) => ({
+export function getMoveHints(
+  grid: Grid,
+  piece: Piece,
+  rules: GameRules = STANDARD_RULES,
+): MoveHint[] {
+  return getMoves(grid, piece, rules).map((move) => ({
     ...move,
-    legal: !wouldLeaveInCheck(grid, piece, move),
+    legal: !wouldLeaveInCheck(grid, piece, move, rules),
   }));
 }
 
 // 只保留走完后自家不被将军的走法
-export function getLegalMoves(grid: Grid, piece: Piece): MoveHint[] {
-  return getMoveHints(grid, piece).filter((move) => move.legal);
+export function getLegalMoves(
+  grid: Grid,
+  piece: Piece,
+  rules: GameRules = STANDARD_RULES,
+): MoveHint[] {
+  return getMoveHints(grid, piece, rules).filter((move) => move.legal);
 }
 
-export function hasAnyLegalMove(grid: Grid, side: Side): boolean {
+export function hasAnyLegalMove(
+  grid: Grid,
+  side: Side,
+  rules: GameRules = STANDARD_RULES,
+): boolean {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
       if (!piece || piece.side !== side) continue;
-      if (getLegalMoves(grid, piece).length > 0) return true;
+      if (getLegalMoves(grid, piece, rules).length > 0) return true;
     }
   }
   return false;
 }
 
 // 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）
-export function getGameStatus(grid: Grid, side: Side): GameStatus {
-  const check = isInCheck(grid, side);
+export function getGameStatus(
+  grid: Grid,
+  side: Side,
+  rules: GameRules = STANDARD_RULES,
+): GameStatus {
+  const check = isInCheck(grid, side, rules);
 
-  if (hasAnyLegalMove(grid, side)) {
+  if (hasAnyLegalMove(grid, side, rules)) {
     return { status: check ? "check" : "playing", winner: null, loser: null };
   }
 

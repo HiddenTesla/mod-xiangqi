@@ -16,6 +16,7 @@ import { applyFont, getStoredFontId } from "./fonts";
 import { setupMenuBar } from "./menu";
 import { formatMove } from "./notation";
 import {
+  STANDARD_RULES,
   createGrid,
   findCheckers,
   getGameStatus,
@@ -25,10 +26,12 @@ import {
   otherSide,
   simulateMove,
 } from "./rules";
+import { createRulesEditor, getActiveRuleNames } from "./rules-ui";
 import type {
   Attacker,
   Cell,
   EndReason,
+  GameRules,
   Grid,
   MoveHint,
   MoveRecord,
@@ -54,6 +57,7 @@ interface GameState {
   endReason: EndReason | null;
   hint: HintState | null;
   history: MoveRecord[];
+  rules: GameRules;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -70,6 +74,7 @@ interface EditSnapshot {
   check: boolean;
   winner: Side | null;
   endReason: EndReason | null;
+  rules: GameRules;
 }
 
 interface EditState {
@@ -81,6 +86,7 @@ interface EditState {
 const boardEl = requireElement<HTMLElement>("#board");
 const gameEl = requireElement<HTMLElement>(".game");
 const statusEl = requireElement<HTMLElement>("#status");
+const rulesListEl = requireElement<HTMLElement>("#rules-list");
 const movesEl = requireElement<HTMLElement>("#moves");
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
@@ -104,6 +110,7 @@ const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
 const editWarningEl = requireElement<HTMLElement>("#edit-warning");
 const editNoticeEl = requireElement<HTMLElement>("#edit-notice");
+const editRulesEl = requireElement<HTMLElement>("#edit-rules");
 const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
 const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
 const editTurnButtons = Array.from(
@@ -112,6 +119,12 @@ const editTurnButtons = Array.from(
 
 const confirmDialog = requireElement<HTMLDialogElement>("#confirm-dialog");
 const confirmMessageEl = requireElement<HTMLElement>("#confirm-message");
+const newGameDialog = requireElement<HTMLDialogElement>("#new-game-dialog");
+const newGameRulesEl = requireElement<HTMLElement>("#new-game-rules");
+
+// 规则编辑器：新一局对话框与编辑面板共用同一套渲染/读取逻辑
+const newGameRules = createRulesEditor(newGameRulesEl);
+const editRules = createRulesEditor(editRulesEl, applyEditRules);
 
 const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
@@ -145,6 +158,7 @@ const state: GameState = {
   // { move, attackers, pinned }：悬浮/点击送将点位的提示
   hint: null,
   history: [],
+  rules: { ...STANDARD_RULES },
 };
 
 const edit: EditState = {
@@ -364,9 +378,38 @@ function render(): void {
   renderMoves();
   updateStatus();
   updateControls();
+  syncRulesPanel();
   syncEditBrush();
   syncEditFen();
+  syncEditRules();
   syncEditIssues();
+}
+
+// 棋盘左侧的「当前规则」面板：无自定义规则时显示「无」
+function syncRulesPanel(): void {
+  const names = getActiveRuleNames(state.rules);
+  const empty = names.length === 0;
+  const items = (empty ? ["无"] : names).map((name) => {
+    const li = document.createElement("li");
+    li.className = empty
+      ? "rules-panel__item rules-panel__item--empty"
+      : "rules-panel__item";
+    li.textContent = name;
+    return li;
+  });
+  rulesListEl.replaceChildren(...items);
+}
+
+// 编辑面板内回显当前规则
+function syncEditRules(): void {
+  if (edit.active) editRules.render(state.rules);
+}
+
+// 编辑面板内切换规则：立即生效，影响将/帥判定与提示
+function applyEditRules(): void {
+  if (!edit.active) return;
+  state.rules = editRules.read();
+  render();
 }
 
 // 按钮可用性：没有棋谱时不能悔棋，编辑时隐藏
@@ -417,7 +460,7 @@ function showHint(move: MoveHint, pinned: boolean): void {
   const { grid: after } = simulateMove(state.grid, selected, move);
   state.hint = {
     move: { col: move.col, row: move.row },
-    attackers: findCheckers(after, state.turn),
+    attackers: findCheckers(after, state.turn, state.rules),
     pinned,
   };
   render();
@@ -466,7 +509,7 @@ function selectPiece(cell: Cell): void {
   clearHintTimer();
   state.hint = null;
   state.selected = { col: cell.col, row: cell.row };
-  state.moves = getMoveHints(state.grid, piece);
+  state.moves = getMoveHints(state.grid, piece, state.rules);
   render();
 }
 
@@ -481,7 +524,7 @@ function clearSelection(): void {
 
 // 走完一步后判断：是否将军、是否无路可走（将死 / 困毙均判负）
 function evaluatePosition(): void {
-  const result = getGameStatus(state.grid, state.turn);
+  const result = getGameStatus(state.grid, state.turn, state.rules);
   state.check = result.status === "check" || result.status === "checkmate";
 
   if (result.winner) {
@@ -502,7 +545,7 @@ function showResultDialog(): void {
   resultDialog.showModal();
 }
 
-function resetGame(): void {
+function resetGame(rules: GameRules = state.rules): void {
   clearHintTimer();
   deactivateEdit();
   Object.assign(state, {
@@ -516,8 +559,16 @@ function resetGame(): void {
     endReason: null,
     hint: null,
     history: [],
+    rules: { ...rules },
   } satisfies GameState);
   render();
+}
+
+// 新的一局：先弹出规则对话框，确认后再重置对局
+function openNewGameDialog(): void {
+  newGameRules.render(state.rules);
+  newGameDialog.returnValue = "";
+  newGameDialog.showModal();
 }
 
 type FenMode = "export" | "import";
@@ -605,7 +656,7 @@ function getEditIssues(): string[] {
   if (blackGenerals > 1) issues.push("黑方将/帥多于一个");
 
   // 轮到走棋的一方若正在照将对方，则局面不合法（对方来不及应将）
-  if (isInCheck(state.grid, otherSide(state.turn))) {
+  if (isInCheck(state.grid, otherSide(state.turn), state.rules)) {
     issues.push(`先行方（${SIDE_NAMES[state.turn]}）正在照将对方`);
   }
 
@@ -662,6 +713,10 @@ function getSoftIssues(): string[] {
   const misplacedElephant: Record<Side, boolean> = { red: false, black: false };
   const misplacedGeneral: Record<Side, boolean> = { red: false, black: false };
   const badSoldierFile: Record<Side, boolean> = { red: false, black: false };
+  const nearBaselineSoldiers: Record<Side, boolean> = {
+    red: false,
+    black: false,
+  };
   const stackedSoldiers: Record<Side, boolean> = { red: false, black: false };
   const ownHalfSoldierFiles: Record<Side, Set<number>> = {
     red: new Set(),
@@ -693,6 +748,10 @@ function getSoftIssues(): string[] {
           // 红方己方半场为 row 5-9，黑方为 row 0-4
           const inOwnHalf = side === "red" ? row >= 5 : row <= 4;
           if (!inOwnHalf) break;
+          // 靠近底线的三行：红 row 7-9，黑 row 0-2（兵/卒不可能后退到这里）
+          if (side === "red" ? row >= 7 : row <= 2) {
+            nearBaselineSoldiers[side] = true;
+          }
           if (!isSoldierFile(col)) {
             badSoldierFile[side] = true;
           }
@@ -733,6 +792,11 @@ function getSoftIssues(): string[] {
     }
     if (badSoldierFile[side]) {
       issues.push(`${SIDE_NAMES[side]}${soldierLabel}在己方半场不在奇数列`);
+    }
+    if (nearBaselineSoldiers[side]) {
+      issues.push(
+        `${SIDE_NAMES[side]}${soldierLabel}在己方半场靠近底线的三行`,
+      );
     }
     if (stackedSoldiers[side]) {
       issues.push(`${SIDE_NAMES[side]}己方半场存在叠兵`);
@@ -906,6 +970,7 @@ function startEdit(): void {
     check: state.check,
     winner: state.winner,
     endReason: state.endReason,
+    rules: { ...state.rules },
   };
 
   edit.active = true;
@@ -947,7 +1012,7 @@ function exitEditMode(save: boolean): void {
     state.hint = null;
     state.winner = null;
     state.endReason = null;
-    state.check = isInCheck(state.grid, state.turn);
+    state.check = isInCheck(state.grid, state.turn, state.rules);
   } else if (snapshot) {
     state.grid = snapshot.grid;
     state.turn = snapshot.turn;
@@ -956,6 +1021,7 @@ function exitEditMode(save: boolean): void {
     state.check = snapshot.check;
     state.winner = snapshot.winner;
     state.endReason = snapshot.endReason;
+    state.rules = snapshot.rules;
     state.selected = null;
     state.moves = [];
     state.hint = null;
@@ -1124,7 +1190,7 @@ function undoMove(): void {
     ? { from: { ...previous.from }, to: { ...previous.to } }
     : null;
 
-  state.check = isInCheck(state.grid, state.turn);
+  state.check = isInCheck(state.grid, state.turn, state.rules);
   render();
 }
 
@@ -1214,6 +1280,11 @@ resultDialog.addEventListener("close", () => {
   if (resultDialog.returnValue === "restart") resetGame();
 });
 
+newGameDialog.addEventListener("close", () => {
+  if (newGameDialog.returnValue !== "start") return;
+  resetGame(newGameRules.read());
+});
+
 document.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey)) return;
   if (event.key.toLowerCase() !== "z") return;
@@ -1227,7 +1298,7 @@ document.addEventListener("keydown", (event) => {
 applyFont(getStoredFontId());
 setupMenuBar({
   undo: undoMove,
-  restart: resetGame,
+  newGame: openNewGameDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
 });

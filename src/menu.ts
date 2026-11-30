@@ -14,7 +14,7 @@ interface FontDialogHandle {
 
 export interface MenuActions {
   undo?: () => void;
-  restart?: () => void;
+  newGame?: () => void;
   editPosition?: () => void;
   exportFen?: () => void;
 }
@@ -166,8 +166,8 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case "undo":
         actions.undo?.();
         break;
-      case "restart":
-        actions.restart?.();
+      case "new-game":
+        actions.newGame?.();
         break;
       case "edit-position":
         actions.editPosition?.();

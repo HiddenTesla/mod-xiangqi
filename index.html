@@ -44,9 +44,9 @@
                 type="button"
                 class="menu__item"
                 role="menuitem"
-                data-action="restart"
+                data-action="new-game"
               >
-                重新开始
+                新的一局…
               </button>
             </li>
             <li class="menu__separator" role="separator"></li>
@@ -120,6 +120,10 @@
           <h1 class="game__title">中国象棋</h1>
         </header>
         <div class="game__main">
+          <aside class="rules-panel" aria-label="当前启用的自定义规则">
+            <h2 class="rules-panel__title">当前自定义规则</h2>
+            <ul class="rules-panel__list" id="rules-list"></ul>
+          </aside>
           <div class="game__board-col">
             <div class="board" id="board" aria-label="中国象棋棋盘"></div>
             <div
@@ -161,6 +165,15 @@
                 >
                   载入…
                 </button>
+              </div>
+              <div class="edit-rules">
+                <span class="edit-rules__label">规则</span>
+                <div
+                  class="rule-options rule-options--inline"
+                  id="edit-rules"
+                  role="group"
+                  aria-label="自定义规则"
+                ></div>
               </div>
               <p
                 class="edit-panel__warning"
@@ -302,6 +315,29 @@
           <button type="submit" class="button" value="cancel">关闭</button>
           <button type="button" class="button button--primary" id="fen-confirm">
             复制
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      class="dialog"
+      id="new-game-dialog"
+      aria-labelledby="new-game-title"
+    >
+      <form class="dialog__form" id="new-game-form" method="dialog">
+        <h2 class="dialog__title" id="new-game-title">新的一局</h2>
+        <p class="dialog__hint">开始一局新棋，可在此选择自定义规则。</p>
+        <div
+          class="rule-options"
+          id="new-game-rules"
+          role="group"
+          aria-label="自定义规则"
+        ></div>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="cancel">取消</button>
+          <button type="submit" class="button button--primary" value="start">
+            开始
           </button>
         </div>
       </form>
