@@ -52,3 +52,16 @@ export type GameStatus =
   | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
 
 export type EndReason = "capture" | "checkmate" | "stalemate";
+
+// 一步棋的记录，供棋谱显示与悔棋使用
+export interface MoveRecord {
+  side: Side;
+  type: PieceType;
+  from: Cell;
+  to: Cell;
+  captured: Piece | null;
+  // 国际象棋式 ASCII 记谱，如 "Ch2xe2"
+  ascii: string;
+  // 纯坐标，如 "h2e2"
+  uci: string;
+}

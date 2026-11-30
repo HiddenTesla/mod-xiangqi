@@ -30,12 +30,37 @@ body {
 }
 
 .game {
+  --board-w: min(90vw, 62vh, 620px);
+
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 16px;
+  padding: 20px 16px 40px;
+}
+
+.game__main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
   gap: 20px;
-  padding: 24px 16px 48px;
+  width: 100%;
+}
+
+.game__board-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.game__bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: var(--board-w);
 }
 
 .game__title {
@@ -110,7 +135,10 @@ body {
 }
 
 .menu__item {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
   width: 100%;
   appearance: none;
   border: 0;
@@ -122,6 +150,11 @@ body {
   padding: 8px 10px;
   border-radius: 6px;
   cursor: pointer;
+}
+
+.menu__shortcut {
+  font-size: 12px;
+  color: #7f8790;
 }
 
 .menu__item:hover,
@@ -140,7 +173,6 @@ body {
 /* ---------- 棋盘 ---------- */
 
 .board {
-  --board-w: min(90vw, 62vh, 620px);
   --cell: calc(var(--board-w) / 9);
   --piece-size: calc(var(--cell) * 0.9);
 
@@ -452,6 +484,82 @@ body {
   font-weight: 600;
 }
 
+/* ---------- 棋谱 ---------- */
+
+.moves {
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  height: calc(var(--board-w) * 10 / 9);
+  padding: 10px 12px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.moves__title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: #8b939c;
+}
+
+.moves__list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+.moves__san {
+  white-space: nowrap;
+}
+
+.moves__row {
+  display: grid;
+  grid-template-columns: 2.6em 1fr 1fr;
+  gap: 4px;
+}
+
+.moves__no {
+  color: #767e87;
+}
+
+.moves__san--red {
+  color: #e08a82;
+}
+
+.moves__san--black {
+  color: #cbd3db;
+}
+
+.moves__san.is-latest {
+  font-weight: 700;
+}
+
+.moves__empty {
+  color: #6f7780;
+}
+
+@media (max-width: 900px) {
+  .game__main {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .moves {
+    width: var(--board-w);
+    height: auto;
+    max-height: 132px;
+  }
+}
+
 /* ---------- 对话框 ---------- */
 
 .dialog {
@@ -585,6 +693,21 @@ body {
 
 .button:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button:disabled:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.button--small {
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 7px;
 }
 
 .button:focus-visible {

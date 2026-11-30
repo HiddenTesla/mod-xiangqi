@@ -12,6 +12,11 @@ interface FontDialogHandle {
   setFont(fontId: string): void;
 }
 
+export interface MenuActions {
+  undo?: () => void;
+  restart?: () => void;
+}
+
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
 function createFontDialog(): FontDialogHandle {
   const dialog = requireElement<HTMLDialogElement>("#font-dialog");
@@ -84,12 +89,16 @@ function createFontDialog(): FontDialogHandle {
   };
 }
 
-export function setupMenuBar(): void {
+export function setupMenuBar(actions: MenuActions = {}): void {
   const fontDialog = createFontDialog();
   const menubar = requireElement<HTMLElement>(".menubar");
   const items = Array.from(menubar.querySelectorAll<HTMLElement>(".menubar__item"));
 
+  // 记录由悬停切换打开的菜单，避免紧接着的点击把它关掉
+  let hoverOpenedItem: HTMLElement | null = null;
+
   const closeMenus = (): void => {
+    hoverOpenedItem = null;
     for (const item of items) {
       item.classList.remove("is-open");
       requireElement(".menubar__button", item).setAttribute(
@@ -113,6 +122,10 @@ export function setupMenuBar(): void {
 
     button.addEventListener("click", (event) => {
       event.stopPropagation();
+      if (hoverOpenedItem === item) {
+        hoverOpenedItem = null;
+        return;
+      }
       const willOpen = !item.classList.contains("is-open");
       closeMenus();
       if (willOpen) openMenu(item);
@@ -129,6 +142,7 @@ export function setupMenuBar(): void {
         "true",
       );
       requireElement<HTMLElement>(".menu", item).hidden = false;
+      hoverOpenedItem = item;
     });
   }
 
@@ -140,10 +154,21 @@ export function setupMenuBar(): void {
     closeMenus();
 
     const action = actionEl.dataset.action;
-    if (action === "open-font-dialog") {
-      fontDialog.open();
-    } else if (action === "reset-font") {
-      fontDialog.setFont(DEFAULT_FONT_ID);
+    switch (action) {
+      case "open-font-dialog":
+        fontDialog.open();
+        break;
+      case "reset-font":
+        fontDialog.setFont(DEFAULT_FONT_ID);
+        break;
+      case "undo":
+        actions.undo?.();
+        break;
+      case "restart":
+        actions.restart?.();
+        break;
+      default:
+        break;
     }
   });
 

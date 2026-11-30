@@ -13,6 +13,48 @@
           <button
             type="button"
             class="menubar__button"
+            id="menu-match-button"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="menu-match"
+          >
+            对局
+          </button>
+          <ul
+            class="menu"
+            id="menu-match"
+            role="menu"
+            aria-labelledby="menu-match-button"
+            hidden
+          >
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="undo"
+              >
+                <span>悔棋</span>
+                <span class="menu__shortcut">Ctrl+Z</span>
+              </button>
+            </li>
+            <li class="menu__separator" role="separator"></li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="restart"
+              >
+                重新开始
+              </button>
+            </li>
+          </ul>
+        </div>
+        <div class="menubar__item">
+          <button
+            type="button"
+            class="menubar__button"
             id="menu-display-button"
             aria-haspopup="true"
             aria-expanded="false"
@@ -56,8 +98,26 @@
         <header class="game__header">
           <h1 class="game__title">中国象棋</h1>
         </header>
-        <div class="board" id="board" aria-label="中国象棋棋盘"></div>
-        <footer class="game__status" id="status" aria-live="polite"></footer>
+        <div class="game__main">
+          <div class="game__board-col">
+            <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+            <div class="game__bar">
+              <footer class="game__status" id="status" aria-live="polite"></footer>
+              <button
+                type="button"
+                class="button button--small"
+                id="undo-button"
+                title="悔棋（Ctrl+Z）"
+              >
+                悔棋
+              </button>
+            </div>
+          </div>
+          <section class="moves" aria-label="棋谱">
+            <h2 class="moves__title">棋谱</h2>
+            <ol class="moves__list" id="moves" aria-live="polite"></ol>
+          </section>
+        </div>
       </main>
     </div>
 

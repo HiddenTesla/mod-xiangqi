@@ -10,11 +10,13 @@ import {
 import { requireElement } from "./dom";
 import { applyFont, getStoredFontId } from "./fonts";
 import { setupMenuBar } from "./menu";
+import { formatMove } from "./notation";
 import {
   createGrid,
   findCheckers,
   getGameStatus,
   getMoveHints,
+  isInCheck,
   isInside,
   otherSide,
   simulateMove,
@@ -25,6 +27,7 @@ import type {
   EndReason,
   Grid,
   MoveHint,
+  MoveRecord,
   Piece,
   Side,
 } from "./types";
@@ -45,10 +48,13 @@ interface GameState {
   winner: Side | null;
   endReason: EndReason | null;
   hint: HintState | null;
+  history: MoveRecord[];
 }
 
 const boardEl = requireElement<HTMLElement>("#board");
 const statusEl = requireElement<HTMLElement>("#status");
+const movesEl = requireElement<HTMLElement>("#moves");
+const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
 const resultTextEl = requireElement<HTMLElement>("#result-text");
 const resultDetailEl = requireElement<HTMLElement>("#result-detail");
@@ -84,6 +90,7 @@ const state: GameState = {
   endReason: null,
   // { move, attackers, pinned }：悬浮/点击送将点位的提示
   hint: null,
+  history: [],
 };
 
 let markersEl: HTMLElement;
@@ -220,6 +227,53 @@ function shakeAttackers(): void {
   }
 }
 
+function createSanEl(
+  record: MoveRecord | undefined,
+  side: Side,
+  isLatest: boolean,
+): HTMLElement {
+  const el = document.createElement("span");
+  el.className = `moves__san moves__san--${side}`;
+  if (!record) return el;
+
+  el.textContent = record.ascii;
+  el.dataset.uci = record.uci;
+  if (isLatest) el.classList.add("is-latest");
+  return el;
+}
+
+// 棋谱：红、黑各一列，每行一个完整回合
+function renderMoves(): void {
+  const rows: HTMLElement[] = [];
+  const history = state.history;
+
+  for (let i = 0; i < history.length; i += 2) {
+    const row = document.createElement("li");
+    row.className = "moves__row";
+
+    const no = document.createElement("span");
+    no.className = "moves__no";
+    no.textContent = `${i / 2 + 1}.`;
+    row.append(no);
+
+    row.append(createSanEl(history[i], "red", i === history.length - 1));
+    row.append(
+      createSanEl(history[i + 1], "black", i + 1 === history.length - 1),
+    );
+    rows.push(row);
+  }
+
+  if (rows.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "moves__empty";
+    empty.textContent = "尚无着法";
+    rows.push(empty);
+  }
+
+  movesEl.replaceChildren(...rows);
+  movesEl.scrollTop = movesEl.scrollHeight;
+}
+
 function updateStatus(): void {
   if (state.winner) {
     const reasonText = state.endReason ? ` · ${END_REASONS[state.endReason]}` : "";
@@ -240,7 +294,14 @@ function render(): void {
   renderPieces();
   renderMarkers();
   renderAttackers();
+  renderMoves();
   updateStatus();
+  updateControls();
+}
+
+// 按钮可用性：没有棋谱时不能悔棋
+function updateControls(): void {
+  undoButton.disabled = state.history.length === 0;
 }
 
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
@@ -382,6 +443,7 @@ function resetGame(): void {
     winner: null,
     endReason: null,
     hint: null,
+    history: [],
   } satisfies GameState);
   render();
 }
@@ -391,6 +453,16 @@ function makeMove(from: Cell, to: Cell): void {
   if (!piece) return;
 
   const captured = state.grid[to.row][to.col];
+  const { uci, ascii } = formatMove(piece, from, to, captured);
+  state.history.push({
+    side: piece.side,
+    type: piece.type,
+    from: { col: from.col, row: from.row },
+    to: { col: to.col, row: to.row },
+    captured,
+    ascii,
+    uci,
+  });
 
   state.grid[from.row][from.col] = null;
   piece.col = to.col;
@@ -412,6 +484,38 @@ function makeMove(from: Cell, to: Cell): void {
     evaluatePosition();
   }
 
+  render();
+}
+
+// 悔棋：回退最近一步（一个半回合）
+function undoMove(): void {
+  const record = state.history.pop();
+  if (!record) return;
+
+  if (resultDialog.open) resultDialog.close("undo");
+
+  const piece = state.grid[record.to.row][record.to.col];
+  if (piece) {
+    state.grid[record.to.row][record.to.col] = record.captured;
+    piece.col = record.from.col;
+    piece.row = record.from.row;
+    state.grid[record.from.row][record.from.col] = piece;
+  }
+
+  state.turn = record.side;
+  state.winner = null;
+  state.endReason = null;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
+  clearHintTimer();
+
+  const previous = state.history[state.history.length - 1];
+  state.lastMove = previous
+    ? { from: { ...previous.from }, to: { ...previous.to } }
+    : null;
+
+  state.check = isInCheck(state.grid, state.turn);
   render();
 }
 
@@ -477,15 +581,27 @@ render();
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
 boardEl.addEventListener("mouseleave", handleBoardLeave);
+undoButton.addEventListener("click", undoMove);
 
 resultDialog.addEventListener("close", () => {
   if (resultDialog.returnValue === "restart") resetGame();
 });
 
+document.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  if (event.key.toLowerCase() !== "z") return;
+  // 对话框打开时不拦截
+  if (document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  undoMove();
+});
+
 applyFont(getStoredFontId());
-setupMenuBar();
+setupMenuBar({ undo: undoMove, restart: resetGame });
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面
-  Object.assign(window, { __xiangqi: { state, render, evaluatePosition, resetGame } });
+  Object.assign(window, {
+    __xiangqi: { state, render, evaluatePosition, resetGame, undoMove },
+  });
 }
