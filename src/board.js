@@ -28,8 +28,9 @@ const PIECE_LABELS = {
     general: "帥",
     advisor: "仕",
     elephant: "相",
-    horse: "馬",
-    chariot: "車",
+    // 红方車、馬采用带单人旁的写法
+    horse: "傌",
+    chariot: "俥",
     cannon: "炮",
     soldier: "兵",
   },
