@@ -71,8 +71,8 @@ export interface MoveRecord {
   from: Cell;
   to: Cell;
   captured: Piece | null;
-  // 国际象棋式 ASCII 记谱，如 "Ch2xe2"
-  ascii: string;
-  // 纯坐标，如 "h2e2"
+  // WXF 标准记谱，如 "C2.5"
+  wxf: string;
+  // ICCS/UCCI 纯坐标，如 "h2e2"
   uci: string;
 }

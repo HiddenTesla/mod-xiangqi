@@ -303,7 +303,7 @@ function shakeAttackers(): void {
   }
 }
 
-function createSanEl(
+function createMoveEl(
   record: MoveRecord | undefined,
   side: Side,
   isLatest: boolean,
@@ -312,7 +312,7 @@ function createSanEl(
   el.className = `moves__san moves__san--${side}`;
   if (!record) return el;
 
-  el.textContent = record.ascii;
+  el.textContent = record.wxf;
   el.dataset.uci = record.uci;
   if (isLatest) el.classList.add("is-latest");
   return el;
@@ -332,9 +332,9 @@ function renderMoves(): void {
     no.textContent = `${i / 2 + 1}.`;
     row.append(no);
 
-    row.append(createSanEl(history[i], "red", i === history.length - 1));
+    row.append(createMoveEl(history[i], "red", i === history.length - 1));
     row.append(
-      createSanEl(history[i + 1], "black", i + 1 === history.length - 1),
+      createMoveEl(history[i + 1], "black", i + 1 === history.length - 1),
     );
     rows.push(row);
   }
@@ -1148,14 +1148,14 @@ function makeMove(from: Cell, to: Cell): void {
   if (!piece) return;
 
   const captured = state.grid[to.row][to.col];
-  const { uci, ascii } = formatMove(piece, from, to, captured);
+  const { uci, wxf } = formatMove(state.grid, piece, from, to);
   state.history.push({
     side: piece.side,
     type: piece.type,
     from: { col: from.col, row: from.row },
     to: { col: to.col, row: to.row },
     captured,
-    ascii,
+    wxf,
     uci,
   });
 
