@@ -3,9 +3,12 @@ import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
   CELL,
+  COLS,
   PAD,
+  ROWS,
   createBoardSvg,
   createInitialPosition,
+  createPiece,
 } from "./board";
 import { requireElement } from "./dom";
 import { parseFen, toFen } from "./fen";
@@ -30,6 +33,7 @@ import type {
   MoveHint,
   MoveRecord,
   Piece,
+  PieceType,
   Side,
 } from "./types";
 
@@ -52,7 +56,30 @@ interface GameState {
   history: MoveRecord[];
 }
 
+// 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
+type EditBrush =
+  | { kind: "piece"; side: Side; type: PieceType }
+  | { kind: "erase" };
+
+// 进入编辑前的局面快照，用于「取消」恢复
+interface EditSnapshot {
+  grid: Grid;
+  turn: Side;
+  history: MoveRecord[];
+  lastMove: { from: Cell; to: Cell } | null;
+  check: boolean;
+  winner: Side | null;
+  endReason: EndReason | null;
+}
+
+interface EditState {
+  active: boolean;
+  brush: EditBrush;
+  snapshot: EditSnapshot | null;
+}
+
 const boardEl = requireElement<HTMLElement>("#board");
+const gameEl = requireElement<HTMLElement>(".game");
 const statusEl = requireElement<HTMLElement>("#status");
 const movesEl = requireElement<HTMLElement>("#moves");
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
@@ -66,6 +93,23 @@ const fenHintEl = requireElement<HTMLElement>("#fen-hint");
 const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
 const fenErrorEl = requireElement<HTMLElement>("#fen-error");
 const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
+
+const editPanel = requireElement<HTMLElement>("#edit-panel");
+const editPaletteRed = requireElement<HTMLElement>("#edit-palette-red");
+const editPaletteBlack = requireElement<HTMLElement>("#edit-palette-black");
+const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
+const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
+const editInitialBtn = requireElement<HTMLButtonElement>("#edit-initial");
+const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
+const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
+const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
+const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
+const editTurnButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-turn]"),
+);
+
+const confirmDialog = requireElement<HTMLDialogElement>("#confirm-dialog");
+const confirmMessageEl = requireElement<HTMLElement>("#confirm-message");
 
 const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
@@ -99,6 +143,12 @@ const state: GameState = {
   // { move, attackers, pinned }：悬浮/点击送将点位的提示
   hint: null,
   history: [],
+};
+
+const edit: EditState = {
+  active: false,
+  brush: { kind: "piece", side: "red", type: "soldier" },
+  snapshot: null,
 };
 
 let markersEl: HTMLElement;
@@ -283,6 +333,13 @@ function renderMoves(): void {
 }
 
 function updateStatus(): void {
+  if (edit.active) {
+    statusEl.textContent = "编辑局面 · 左键放置，右键擦除";
+    statusEl.dataset.turn = state.turn;
+    statusEl.dataset.state = "edit";
+    return;
+  }
+
   if (state.winner) {
     const reasonText = state.endReason ? ` · ${END_REASONS[state.endReason]}` : "";
     statusEl.textContent = `${SIDE_NAMES[state.winner]}胜${reasonText}`;
@@ -305,11 +362,14 @@ function render(): void {
   renderMoves();
   updateStatus();
   updateControls();
+  syncEditBrush();
+  syncEditFen();
 }
 
-// 按钮可用性：没有棋谱时不能悔棋
+// 按钮可用性：没有棋谱时不能悔棋，编辑时隐藏
 function updateControls(): void {
-  undoButton.disabled = state.history.length === 0;
+  undoButton.hidden = edit.active;
+  undoButton.disabled = edit.active || state.history.length === 0;
 }
 
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
@@ -441,6 +501,7 @@ function showResultDialog(): void {
 
 function resetGame(): void {
   clearHintTimer();
+  deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
     turn: "red",
@@ -465,10 +526,10 @@ function openFenDialog(mode: FenMode): void {
   fenMode = mode;
   const exporting = mode === "export";
 
-  fenTitleEl.textContent = exporting ? "导出 FEN" : "导入 FEN";
+  fenTitleEl.textContent = exporting ? "导出 FEN" : "从 FEN 输入";
   fenHintEl.textContent = exporting
     ? "当前局面的 FEN，可复制保存或分享。"
-    : "粘贴 FEN 后点击「导入」，将替换当前局面（不做合法性校验）。";
+    : "粘贴 FEN 后点击「导入」，载入当前编辑局面（不做合法性校验）。";
   fenTextEl.readOnly = exporting;
   fenTextEl.value = exporting ? toFen(state.grid, state.turn) : "";
   fenErrorEl.hidden = true;
@@ -480,21 +541,301 @@ function openFenDialog(mode: FenMode): void {
   if (exporting) fenTextEl.select();
 }
 
-// 导入局面：清空棋谱与胜负状态，按 FEN 重建
-function applyPosition(grid: Grid, turn: Side): void {
+// ---------- 编辑棋局 ----------
+
+const EDIT_TYPES: PieceType[] = [
+  "general",
+  "advisor",
+  "elephant",
+  "horse",
+  "chariot",
+  "cannon",
+  "soldier",
+];
+
+const paletteButtons: { el: HTMLButtonElement; brush: EditBrush }[] = [];
+let editPieceSeq = 0;
+
+function isSameBrush(a: EditBrush, b: EditBrush): boolean {
+  if (a.kind === "erase" || b.kind === "erase") return a.kind === b.kind;
+  return a.side === b.side && a.type === b.type;
+}
+
+// 刷新画笔、橡皮擦与走子方按钮的选中态
+function syncEditBrush(): void {
+  for (const { el, brush } of paletteButtons) {
+    const active = edit.active && isSameBrush(edit.brush, brush);
+    el.classList.toggle("is-active", active);
+    el.setAttribute("aria-pressed", String(active));
+  }
+
+  const erasing = edit.active && edit.brush.kind === "erase";
+  editEraseBtn.classList.toggle("is-active", erasing);
+  editEraseBtn.setAttribute("aria-pressed", String(erasing));
+
+  for (const option of editTurnButtons) {
+    const active = edit.active && option.dataset.editTurn === state.turn;
+    option.classList.toggle("is-active", active);
+    option.setAttribute("aria-pressed", String(active));
+  }
+}
+
+// 在编辑面板内实时回显当前局面的 FEN
+function syncEditFen(): void {
+  editFenInput.value = edit.active ? toFen(state.grid, state.turn) : "";
+}
+
+// 通用确认框：返回用户是否点击了「确定」
+function confirmAction(message: string): Promise<boolean> {
+  confirmMessageEl.textContent = message;
+  confirmDialog.returnValue = "";
+  confirmDialog.showModal();
+  return new Promise((resolve) => {
+    confirmDialog.addEventListener(
+      "close",
+      () => resolve(confirmDialog.returnValue === "confirm"),
+      { once: true },
+    );
+  });
+}
+
+function countPieces(grid: Grid): number {
+  let count = 0;
+  for (const row of grid) {
+    for (const piece of row) {
+      if (piece) count += 1;
+    }
+  }
+  return count;
+}
+
+// 与初始局面不同的交叉点数量
+function countDiffFromInitial(grid: Grid): number {
+  const initial = createGrid(createInitialPosition());
+  let diff = 0;
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const current = grid[row][col];
+      const target = initial[row][col];
+      const same =
+        current && target
+          ? current.side === target.side && current.type === target.type
+          : current === target;
+      if (!same) diff += 1;
+    }
+  }
+  return diff;
+}
+
+// 子数不少于 6，且与初始局面差异不小于 4 时，清空/恢复前需要确认
+function needsConfirmBeforeReset(): boolean {
+  return countPieces(state.grid) >= 6 && countDiffFromInitial(state.grid) >= 4;
+}
+
+function cloneGrid(grid: Grid): Grid {
+  return grid.map((row) => row.map((piece) => (piece ? { ...piece } : null)));
+}
+
+// 在交叉点放置/擦除棋子，不做任何合法性校验
+function editCell(cell: Cell, forceErase = false): void {
+  if (!edit.active) return;
+  const brush = edit.brush;
+  if (forceErase || brush.kind === "erase") {
+    state.grid[cell.row][cell.col] = null;
+  } else {
+    state.grid[cell.row][cell.col] = createPiece(
+      brush.side,
+      brush.type,
+      cell.col,
+      cell.row,
+      `edit-${++editPieceSeq}`,
+    );
+  }
+  render();
+}
+
+function setupEditPanel(): void {
+  const palettes: Record<Side, HTMLElement> = {
+    red: editPaletteRed,
+    black: editPaletteBlack,
+  };
+
+  for (const side of ["red", "black"] as const) {
+    for (const type of EDIT_TYPES) {
+      const { label } = createPiece(side, type, 0, 0, "palette");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `edit-piece edit-piece--${side}`;
+      button.textContent = label;
+      button.title = `${SIDE_NAMES[side]}${label}`;
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        edit.brush = { kind: "piece", side, type };
+        syncEditBrush();
+      });
+      palettes[side].append(button);
+      paletteButtons.push({ el: button, brush: { kind: "piece", side, type } });
+    }
+  }
+
+  editEraseBtn.addEventListener("click", () => {
+    edit.brush = { kind: "erase" };
+    syncEditBrush();
+  });
+
+  editClearBtn.addEventListener("click", () => {
+    void clearBoard();
+  });
+
+  editInitialBtn.addEventListener("click", () => {
+    void resetToInitial();
+  });
+
+  editLoadFenBtn.addEventListener("click", () => openFenDialog("import"));
+  editFenInput.addEventListener("focus", () => editFenInput.select());
+
+  for (const option of editTurnButtons) {
+    option.addEventListener("click", () => {
+      if (!edit.active) return;
+      const side = option.dataset.editTurn;
+      if (side !== "red" && side !== "black") return;
+      state.turn = side;
+      render();
+    });
+  }
+
+  editCancelBtn.addEventListener("click", () => exitEditMode(false));
+  editDoneBtn.addEventListener("click", () => exitEditMode(true));
+}
+
+// 进入编辑模式：记录快照，清除行棋相关状态
+function startEdit(): void {
+  if (edit.active) return;
   clearHintTimer();
-  Object.assign(state, {
-    grid,
-    turn,
-    selected: null,
-    moves: [],
-    lastMove: null,
-    history: [],
-    winner: null,
-    endReason: null,
-    hint: null,
-    check: isInCheck(grid, turn),
-  } satisfies GameState);
+  edit.snapshot = {
+    grid: cloneGrid(state.grid),
+    turn: state.turn,
+    history: state.history.map((record) => ({
+      ...record,
+      from: { ...record.from },
+      to: { ...record.to },
+    })),
+    lastMove: state.lastMove
+      ? { from: { ...state.lastMove.from }, to: { ...state.lastMove.to } }
+      : null,
+    check: state.check,
+    winner: state.winner,
+    endReason: state.endReason,
+  };
+
+  edit.active = true;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
+  state.lastMove = null;
+  state.check = false;
+  state.winner = null;
+  state.endReason = null;
+
+  gameEl.classList.add("is-editing");
+  editPanel.hidden = false;
+  render();
+}
+
+// 仅关闭编辑界面，不处理局面（供直接覆盖局面的场景使用）
+function deactivateEdit(): void {
+  if (!edit.active) return;
+  edit.active = false;
+  edit.snapshot = null;
+  editPanel.hidden = true;
+  gameEl.classList.remove("is-editing");
+}
+
+// 结束编辑：save=true 保留摆好的局面并清空棋谱，否则恢复到编辑前
+function exitEditMode(save: boolean): void {
+  if (!edit.active) return;
+  const snapshot = edit.snapshot;
+  deactivateEdit();
+
+  if (save) {
+    state.history = [];
+    state.lastMove = null;
+    state.selected = null;
+    state.moves = [];
+    state.hint = null;
+    state.winner = null;
+    state.endReason = null;
+    state.check = isInCheck(state.grid, state.turn);
+  } else if (snapshot) {
+    state.grid = snapshot.grid;
+    state.turn = snapshot.turn;
+    state.history = snapshot.history;
+    state.lastMove = snapshot.lastMove;
+    state.check = snapshot.check;
+    state.winner = snapshot.winner;
+    state.endReason = snapshot.endReason;
+    state.selected = null;
+    state.moves = [];
+    state.hint = null;
+  }
+
+  render();
+}
+
+// 清空棋盘：保留双方将/帥在原位
+async function clearBoard(): Promise<void> {
+  if (!edit.active) return;
+  if (needsConfirmBeforeReset()) {
+    const ok = await confirmAction(
+      "当前局面与初始局面差异较大，确定清空棋盘吗？清空后将只保留双方将/帥。",
+    );
+    if (!ok) return;
+  }
+
+  for (const row of state.grid) row.fill(null);
+  const centerCol = 4;
+  state.grid[0][centerCol] = createPiece(
+    "black",
+    "general",
+    centerCol,
+    0,
+    `edit-${++editPieceSeq}`,
+  );
+  state.grid[ROWS - 1][centerCol] = createPiece(
+    "red",
+    "general",
+    centerCol,
+    ROWS - 1,
+    `edit-${++editPieceSeq}`,
+  );
+  render();
+}
+
+// 在编辑中恢复初始局面
+async function resetToInitial(): Promise<void> {
+  if (!edit.active) return;
+  if (needsConfirmBeforeReset()) {
+    const ok = await confirmAction(
+      "当前局面与初始局面差异较大，确定恢复初始局面吗？",
+    );
+    if (!ok) return;
+  }
+
+  state.grid = createGrid(createInitialPosition());
+  render();
+}
+
+// 编辑模式下载入的 FEN：替换编辑中的局面，仍留在编辑状态
+function loadIntoEdit(grid: Grid, turn: Side): void {
+  if (!edit.active) return;
+  clearHintTimer();
+  state.grid = grid;
+  state.turn = turn;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
+  state.lastMove = null;
+  state.check = false;
   render();
 }
 
@@ -527,7 +868,9 @@ function handleFenConfirm(): void {
     return;
   }
 
-  applyPosition(result.grid, result.turn);
+  if (!edit.active) return;
+
+  loadIntoEdit(result.grid, result.turn);
   fenDialog.close("imported");
 }
 
@@ -572,6 +915,7 @@ function makeMove(from: Cell, to: Cell): void {
 
 // 悔棋：回退最近一步（一个半回合）
 function undoMove(): void {
+  if (edit.active) return;
   const record = state.history.pop();
   if (!record) return;
 
@@ -603,9 +947,14 @@ function undoMove(): void {
 }
 
 function handleBoardClick(event: MouseEvent): void {
-  if (state.winner) return;
-
   const cell = cellFromEvent(event);
+
+  if (edit.active) {
+    if (cell) editCell(cell);
+    return;
+  }
+
+  if (state.winner) return;
   if (!cell) {
     clearSelection();
     return;
@@ -635,6 +984,11 @@ function handleBoardClick(event: MouseEvent): void {
 }
 
 function handleBoardMove(event: MouseEvent): void {
+  if (edit.active) {
+    boardEl.style.cursor = "crosshair";
+    return;
+  }
+
   let cursor = "default";
   const cell = state.winner ? null : cellFromEvent(event);
   if (cell) {
@@ -658,12 +1012,19 @@ function handleBoardLeave(): void {
   if (state.hint && !state.hint.pinned) clearHint();
 }
 
+setupEditPanel();
 setupBoard();
 render();
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
 boardEl.addEventListener("mouseleave", handleBoardLeave);
+boardEl.addEventListener("contextmenu", (event) => {
+  if (!edit.active) return;
+  event.preventDefault();
+  const cell = cellFromEvent(event);
+  if (cell) editCell(cell, true);
+});
 undoButton.addEventListener("click", undoMove);
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
 
@@ -674,7 +1035,8 @@ resultDialog.addEventListener("close", () => {
 document.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey)) return;
   if (event.key.toLowerCase() !== "z") return;
-  // 对话框打开时不拦截
+  // 对话框打开或编辑局面时不拦截
+  if (edit.active) return;
   if (document.querySelector("dialog[open]")) return;
   event.preventDefault();
   undoMove();
@@ -684,13 +1046,21 @@ applyFont(getStoredFontId());
 setupMenuBar({
   undo: undoMove,
   restart: resetGame,
+  editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
-  importFen: () => openFenDialog("import"),
 });
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面
   Object.assign(window, {
-    __xiangqi: { state, render, evaluatePosition, resetGame, undoMove },
+    __xiangqi: {
+      state,
+      render,
+      evaluatePosition,
+      resetGame,
+      undoMove,
+      startEdit,
+      exitEditMode,
+    },
   });
 }

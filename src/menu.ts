@@ -15,8 +15,8 @@ interface FontDialogHandle {
 export interface MenuActions {
   undo?: () => void;
   restart?: () => void;
+  editPosition?: () => void;
   exportFen?: () => void;
-  importFen?: () => void;
 }
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
@@ -169,11 +169,11 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case "restart":
         actions.restart?.();
         break;
+      case "edit-position":
+        actions.editPosition?.();
+        break;
       case "export-fen":
         actions.exportFen?.();
-        break;
-      case "import-fen":
-        actions.importFen?.();
         break;
       default:
         break;
@@ -188,6 +188,11 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenus();
+    if (event.key !== "Escape") return;
+    closeMenus();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest(".menubar")) {
+      active.blur();
+    }
   });
 }

@@ -55,9 +55,9 @@
                 type="button"
                 class="menu__item"
                 role="menuitem"
-                data-action="export-fen"
+                data-action="edit-position"
               >
-                导出 FEN…
+                编辑棋局…
               </button>
             </li>
             <li role="none">
@@ -65,9 +65,9 @@
                 type="button"
                 class="menu__item"
                 role="menuitem"
-                data-action="import-fen"
+                data-action="export-fen"
               >
-                导入 FEN…
+                导出 FEN…
               </button>
             </li>
           </ul>
@@ -122,6 +122,105 @@
         <div class="game__main">
           <div class="game__board-col">
             <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+            <div
+              class="edit-panel"
+              id="edit-panel"
+              role="group"
+              aria-label="编辑棋局"
+              hidden
+            >
+              <div class="edit-panel__palettes">
+                <div
+                  class="edit-palette"
+                  id="edit-palette-red"
+                  role="toolbar"
+                  aria-label="红方棋子"
+                ></div>
+                <div
+                  class="edit-palette"
+                  id="edit-palette-black"
+                  role="toolbar"
+                  aria-label="黑方棋子"
+                ></div>
+              </div>
+              <div class="edit-fen">
+                <span class="edit-fen__label">FEN</span>
+                <input
+                  class="edit-fen__input"
+                  id="edit-fen"
+                  type="text"
+                  readonly
+                  spellcheck="false"
+                  aria-label="当前局面 FEN"
+                />
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-load-fen"
+                  title="粘贴 FEN 载入当前编辑局面"
+                >
+                  载入…
+                </button>
+              </div>
+              <div class="edit-panel__tools">
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-erase"
+                  aria-pressed="false"
+                >
+                  橡皮擦
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-clear"
+                  title="清空棋盘，只保留双方将/帥"
+                >
+                  清空
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-initial"
+                  title="恢复初始局面"
+                >
+                  初始
+                </button>
+                <div class="edit-turn" role="group" aria-label="走子方">
+                  <button
+                    type="button"
+                    class="edit-turn__option is-active"
+                    data-edit-turn="red"
+                    aria-pressed="true"
+                  >
+                    红方走
+                  </button>
+                  <button
+                    type="button"
+                    class="edit-turn__option"
+                    data-edit-turn="black"
+                    aria-pressed="false"
+                  >
+                    黑方走
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="button button--small edit-panel__cancel"
+                  id="edit-cancel"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  class="button button--small button--primary"
+                  id="edit-done"
+                >
+                  完成
+                </button>
+              </div>
+            </div>
             <div class="game__bar">
               <footer class="game__status" id="status" aria-live="polite"></footer>
               <button
@@ -191,6 +290,19 @@
           <button type="submit" class="button" value="cancel">关闭</button>
           <button type="button" class="button button--primary" id="fen-confirm">
             复制
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+      <form class="dialog__form" id="confirm-form" method="dialog">
+        <h2 class="dialog__title" id="confirm-title">确认</h2>
+        <p class="confirm__message" id="confirm-message"></p>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="cancel">取消</button>
+          <button type="submit" class="button button--primary" value="confirm">
+            确定
           </button>
         </div>
       </form>

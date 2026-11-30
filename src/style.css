@@ -484,6 +484,172 @@ body {
   font-weight: 600;
 }
 
+.game__status[data-state="edit"] {
+  color: #e0c48a;
+}
+
+.game__status[data-state="edit"]::before {
+  background: #e0b163;
+  box-shadow: 0 0 10px rgba(224, 177, 99, 0.6);
+}
+
+/* ---------- 编辑棋局面板 ---------- */
+
+.edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--board-w);
+  padding: 10px 12px;
+  border: 1px dashed rgba(224, 177, 99, 0.45);
+  border-radius: 12px;
+  background: rgba(224, 177, 99, 0.07);
+}
+
+.edit-panel[hidden] {
+  display: none;
+}
+
+.edit-panel__palettes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edit-fen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-fen__label {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #9aa3ad;
+}
+
+.edit-fen__input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #e8e2d4;
+  font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+
+.edit-fen__input:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 1px;
+}
+
+.edit-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-piece {
+  width: 34px;
+  height: 34px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--piece-font);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fdf7e8 0%,
+    #f3e2ba 48%,
+    #d8ba82 100%
+  );
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(122, 86, 42, 0.5);
+}
+
+.edit-piece--red {
+  color: #b02e26;
+}
+
+.edit-piece--black {
+  color: #22262b;
+}
+
+.edit-piece:hover {
+  transform: translateY(-1px);
+}
+
+.edit-piece.is-active {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 3px rgba(224, 177, 99, 0.25),
+    0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.edit-panel__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.edit-panel__tools .button.is-active {
+  border-color: #e0b163;
+  background: rgba(224, 177, 99, 0.18);
+  color: #f0e6cf;
+}
+
+.edit-turn {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+}
+
+.edit-turn__option {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #9aa3ad;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.edit-turn__option + .edit-turn__option {
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.edit-turn__option:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8e2d4;
+}
+
+.edit-turn__option.is-active {
+  background: rgba(176, 46, 38, 0.32);
+  color: #ffffff;
+}
+
+.edit-turn__option[data-edit-turn="black"].is-active {
+  background: rgba(74, 84, 96, 0.55);
+}
+
+.edit-panel__cancel {
+  margin-left: auto;
+}
+
 /* ---------- 棋谱 ---------- */
 
 .moves {
@@ -621,6 +787,13 @@ body {
   margin: 0;
   font-size: 13px;
   color: #f08c84;
+}
+
+.confirm__message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #d7cfbd;
 }
 
 .result__text {
