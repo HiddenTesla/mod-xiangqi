@@ -9,7 +9,16 @@ import {
 } from "./board.js";
 import { applyFont, getStoredFontId } from "./fonts.js";
 import { setupMenuBar } from "./menu.js";
-import { createGrid, getMoves, isInside } from "./rules.js";
+import {
+  createGrid,
+  findCheckers,
+  getMoveHints,
+  hasAnyLegalMove,
+  isInCheck,
+  isInside,
+  otherSide,
+  simulateMove,
+} from "./rules.js";
 
 const boardEl = document.querySelector("#board");
 const statusEl = document.querySelector("#status");
@@ -19,17 +28,33 @@ const SIDE_NAMES = {
   black: "黑方",
 };
 
+const END_REASONS = {
+  capture: "擒王",
+  checkmate: "将死",
+  stalemate: "困毙",
+};
+
+// 悬浮在送将点位上多久后显示攻击者
+const HINT_DELAY = 1000;
+
 const state = {
   grid: createGrid(createInitialPosition()),
   turn: "red",
   selected: null,
   moves: [],
   lastMove: null,
+  check: false,
   winner: null,
+  endReason: null,
+  // { move, attackers, pinned }：悬浮/点击送将点位的提示
+  hint: null,
 };
 
 let markersEl;
 let piecesEl;
+let fxEl;
+let hintTimer = 0;
+let hintPendingKey = null;
 
 // 棋盘坐标转容器内的百分比位置。
 function toPercentX(col) {
@@ -62,6 +87,9 @@ function setupBoard() {
 
   piecesEl = createLayer("board__layer--pieces");
   boardEl.append(piecesEl);
+
+  fxEl = createLayer("board__layer--fx");
+  boardEl.append(fxEl);
 }
 
 function createPieceEl(piece) {
@@ -78,8 +106,16 @@ function createPieceEl(piece) {
   if (isSameCell(state.selected, piece)) {
     el.classList.add("piece--selected");
   }
-  if (state.moves.some((move) => move.capture && isSameCell(move, piece))) {
-    el.classList.add("piece--capture");
+  const captureMove = state.moves.find(
+    (move) => move.capture && isSameCell(move, piece),
+  );
+  if (captureMove) {
+    el.classList.add(
+      captureMove.legal ? "piece--capture" : "piece--capture-forbidden",
+    );
+  }
+  if (piece.type === "general" && piece.side === state.turn && state.check) {
+    el.classList.add("piece--check");
   }
   if (state.lastMove && isSameCell(state.lastMove.to, piece)) {
     el.classList.add("piece--last");
@@ -87,11 +123,12 @@ function createPieceEl(piece) {
   return el;
 }
 
-function createMarkerEl(cell) {
+function createMarkerEl(move) {
   const el = document.createElement("div");
-  el.className = "marker";
-  el.style.left = `${toPercentX(cell.col)}%`;
-  el.style.top = `${toPercentY(cell.row)}%`;
+  el.className = move.legal ? "marker" : "marker marker--forbidden";
+  el.style.left = `${toPercentX(move.col)}%`;
+  el.style.top = `${toPercentY(move.row)}%`;
+  if (!move.legal) el.title = "此走法会导致自家被将军";
   return el;
 }
 
@@ -112,19 +149,57 @@ function renderMarkers() {
   markersEl.replaceChildren(...els);
 }
 
-function updateStatus() {
-  if (state.winner) {
-    statusEl.textContent = `${SIDE_NAMES[state.winner]}胜`;
-    statusEl.dataset.turn = state.winner;
+// 送将点位提示：圈出所有正在攻击我方将/帥的棋子
+function renderAttackers() {
+  if (!state.hint) {
+    fxEl.replaceChildren();
     return;
   }
-  statusEl.textContent = `${SIDE_NAMES[state.turn]}行棋`;
+
+  const els = state.hint.attackers.map((attacker) => {
+    const el = document.createElement("div");
+    el.className = state.hint.pinned
+      ? "attacker-ring attacker-ring--pinned"
+      : "attacker-ring";
+    el.style.left = `${toPercentX(attacker.col)}%`;
+    el.style.top = `${toPercentY(attacker.row)}%`;
+    return el;
+  });
+  fxEl.replaceChildren(...els);
+}
+
+// 点击送将点位后让被高亮的攻击者震动一下
+function shakeAttackers() {
+  if (!state.hint) return;
+
+  for (const ring of fxEl.querySelectorAll(".attacker-ring")) {
+    ring.classList.add("is-shaking");
+  }
+  for (const attacker of state.hint.attackers) {
+    const el = piecesEl.querySelector(`[data-piece-id="${attacker.id}"]`);
+    if (el) el.classList.add("is-shaking");
+  }
+}
+
+function updateStatus() {
+  if (state.winner) {
+    statusEl.textContent = `${SIDE_NAMES[state.winner]}胜 · ${END_REASONS[state.endReason]}`;
+    statusEl.dataset.turn = state.winner;
+    statusEl.dataset.state = "over";
+    return;
+  }
+
+  statusEl.textContent = state.check
+    ? `${SIDE_NAMES[state.turn]}行棋 · 将军`
+    : `${SIDE_NAMES[state.turn]}行棋`;
   statusEl.dataset.turn = state.turn;
+  statusEl.dataset.state = state.check ? "check" : "playing";
 }
 
 function render() {
   renderPieces();
   renderMarkers();
+  renderAttackers();
   updateStatus();
 }
 
@@ -143,17 +218,98 @@ function cellFromEvent(event) {
   return { col, row };
 }
 
+function clearHintTimer() {
+  if (hintTimer) {
+    window.clearTimeout(hintTimer);
+    hintTimer = 0;
+  }
+  hintPendingKey = null;
+}
+
+function clearHint() {
+  clearHintTimer();
+  if (!state.hint) return;
+  state.hint = null;
+  render();
+}
+
+function moveKey(move) {
+  return `${move.col},${move.row}`;
+}
+
+// 计算走完这步后究竟有哪些棋子攻击我方将/帥
+function showHint(move, pinned) {
+  if (!state.selected) return;
+
+  const { grid: after } = simulateMove(state.grid, state.selected, move);
+  state.hint = {
+    move: { col: move.col, row: move.row },
+    attackers: findCheckers(after, state.turn),
+    pinned,
+  };
+  render();
+  if (pinned) shakeAttackers();
+}
+
+// 悬浮在送将点位上超过 HINT_DELAY 才提示
+function handleBoardHover(cell) {
+  const move = cell
+    ? state.moves.find(
+        (candidate) => candidate.col === cell.col && candidate.row === cell.row,
+      )
+    : null;
+
+  if (!move || move.legal) {
+    clearHintTimer();
+    if (state.hint && !state.hint.pinned) clearHint();
+    return;
+  }
+
+  if (state.hint && isSameCell(state.hint.move, move)) {
+    clearHintTimer();
+    return;
+  }
+
+  const key = moveKey(move);
+  if (hintPendingKey === key) return;
+
+  clearHintTimer();
+  hintPendingKey = key;
+  hintTimer = window.setTimeout(() => {
+    hintTimer = 0;
+    hintPendingKey = null;
+    const current = state.moves.find(
+      (candidate) => candidate.col === move.col && candidate.row === move.row,
+    );
+    if (!current || current.legal) return;
+    showHint(current, false);
+  }, HINT_DELAY);
+}
+
 function selectPiece(cell) {
+  clearHintTimer();
+  state.hint = null;
   state.selected = { col: cell.col, row: cell.row };
-  state.moves = getMoves(state.grid, state.grid[cell.row][cell.col]);
+  state.moves = getMoveHints(state.grid, state.grid[cell.row][cell.col]);
   render();
 }
 
 function clearSelection() {
-  if (!state.selected) return;
+  clearHintTimer();
+  if (!state.selected && !state.hint) return;
+  state.hint = null;
   state.selected = null;
   state.moves = [];
   render();
+}
+
+// 走完一步后判断：是否将军、是否无路可走（将死 / 困斃）
+function evaluatePosition() {
+  state.check = isInCheck(state.grid, state.turn);
+  if (!hasAnyLegalMove(state.grid, state.turn)) {
+    state.winner = otherSide(state.turn);
+    state.endReason = state.check ? "checkmate" : "stalemate";
+  }
 }
 
 function makeMove(from, to) {
@@ -168,12 +324,16 @@ function makeMove(from, to) {
   state.lastMove = { from, to };
   state.selected = null;
   state.moves = [];
+  state.hint = null;
+  clearHintTimer();
+  state.turn = otherSide(state.turn);
 
   if (captured && captured.type === "general") {
-    // 基础版本以吃掉对方将/帥判定胜负
+    // 正常对局中不会出现，作为兜底
     state.winner = piece.side;
+    state.endReason = "capture";
   } else {
-    state.turn = state.turn === "red" ? "black" : "red";
+    evaluatePosition();
   }
 
   render();
@@ -192,7 +352,12 @@ function handleBoardClick(event) {
     (candidate) => candidate.col === cell.col && candidate.row === cell.row,
   );
   if (move) {
-    makeMove(state.selected, cell);
+    if (move.legal) {
+      makeMove(state.selected, cell);
+    } else {
+      // 送将走法不执行，但点击可固定高亮攻击者并让其震动
+      showHint(move, true);
+    }
     return;
   }
 
@@ -206,15 +371,27 @@ function handleBoardClick(event) {
 }
 
 function handleBoardMove(event) {
-  let interactive = false;
+  let cursor = "default";
   const cell = state.winner ? null : cellFromEvent(event);
   if (cell) {
-    const piece = state.grid[cell.row][cell.col];
-    interactive =
-      (piece && piece.side === state.turn) ||
-      state.moves.some((move) => move.col === cell.col && move.row === cell.row);
+    const move = state.moves.find(
+      (candidate) => candidate.col === cell.col && candidate.row === cell.row,
+    );
+    if (move) {
+      cursor = move.legal ? "pointer" : "not-allowed";
+    } else {
+      const piece = state.grid[cell.row][cell.col];
+      if (piece && piece.side === state.turn) cursor = "pointer";
+    }
   }
-  boardEl.style.cursor = interactive ? "pointer" : "default";
+  boardEl.style.cursor = cursor;
+
+  if (!state.winner) handleBoardHover(cell);
+}
+
+function handleBoardLeave() {
+  clearHintTimer();
+  if (state.hint && !state.hint.pinned) clearHint();
 }
 
 setupBoard();
@@ -222,6 +399,7 @@ render();
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
+boardEl.addEventListener("mouseleave", handleBoardLeave);
 
 applyFont(getStoredFontId());
 setupMenuBar();

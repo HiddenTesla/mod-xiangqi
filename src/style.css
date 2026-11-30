@@ -211,6 +211,89 @@ body {
   box-shadow: 0 0 0 max(1px, calc(var(--cell) * 0.02)) rgba(255, 255, 255, 0.35);
 }
 
+/* 送将走法：叉号标记，仅提示不执行 */
+.marker--forbidden {
+  width: calc(var(--cell) * 0.32);
+  height: calc(var(--cell) * 0.32);
+  background: rgba(214, 96, 42, 0.16);
+  border: max(1px, calc(var(--cell) * 0.022)) solid rgba(196, 74, 30, 0.95);
+  box-shadow: none;
+}
+
+.marker--forbidden::before,
+.marker--forbidden::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76%;
+  height: max(1.5px, calc(var(--cell) * 0.028));
+  border-radius: 2px;
+  background: rgba(196, 74, 30, 0.95);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.marker--forbidden::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* ---------- 送将提示：高亮攻击将/帥的棋子 ---------- */
+
+.board__layer--fx {
+  pointer-events: none;
+}
+
+.attacker-ring {
+  --shake: calc(var(--piece-size) * 0.05);
+
+  position: absolute;
+  width: calc(var(--piece-size) * 1.5);
+  height: calc(var(--piece-size) * 1.5);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: max(2px, calc(var(--piece-size) * 0.045)) dashed
+    rgba(74, 168, 255, 0.95);
+  box-shadow:
+    0 0 16px rgba(74, 168, 255, 0.55),
+    inset 0 0 14px rgba(74, 168, 255, 0.35);
+  animation: attacker-spin 3.2s linear infinite;
+}
+
+.attacker-ring--pinned {
+  border-style: solid;
+  border-color: rgba(255, 96, 72, 0.95);
+  box-shadow:
+    0 0 22px rgba(255, 96, 72, 0.75),
+    inset 0 0 18px rgba(255, 96, 72, 0.45);
+}
+
+@keyframes attacker-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* 点击送将点位后的震动反馈 */
+.attacker-ring.is-shaking {
+  animation: attacker-shake 460ms ease-in-out 2;
+}
+
+@keyframes attacker-shake {
+  0%,
+  100% {
+    transform: translate(-50%, -50%);
+  }
+  25% {
+    transform: translate(calc(-50% - var(--shake)), calc(-50% + var(--shake)));
+  }
+  50% {
+    transform: translate(calc(-50% + var(--shake)), -50%);
+  }
+  75% {
+    transform: translate(calc(-50% - var(--shake)), calc(-50% - var(--shake)));
+  }
+}
+
 /* ---------- 棋子 ---------- */
 
 .piece {
@@ -264,6 +347,15 @@ body {
   box-shadow: 0 0 10px rgba(179, 46, 38, 0.4);
 }
 
+/* 送将的吃子目标：橙色虚线圈 */
+.piece--capture-forbidden::before {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  border: calc(var(--piece-size) * 0.05) dashed rgba(214, 96, 42, 0.95);
+}
+
 /* 上一步落点 */
 .piece--last {
   outline: calc(var(--piece-size) * 0.035) solid rgba(96, 150, 210, 0.8);
@@ -276,6 +368,50 @@ body {
   outline: calc(var(--piece-size) * 0.05) solid rgba(224, 177, 99, 0.95);
   outline-offset: calc(var(--piece-size) * 0.04);
   z-index: 2;
+}
+
+/* 被将军的将/帥 */
+.piece--check::before {
+  content: "";
+  position: absolute;
+  inset: -10%;
+  border-radius: 50%;
+  border: calc(var(--piece-size) * 0.06) solid rgba(224, 60, 45, 0.95);
+  box-shadow: 0 0 14px rgba(224, 60, 45, 0.55);
+  animation: piece-check-pulse 900ms ease-in-out infinite;
+}
+
+/* 攻击将/帥的棋子：点击送将点位后震动 */
+.piece.is-shaking {
+  animation: piece-shake 460ms ease-in-out 2;
+}
+
+@keyframes piece-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25% {
+    translate: calc(var(--piece-size) * -0.06) 0;
+  }
+  50% {
+    translate: calc(var(--piece-size) * 0.06) 0;
+  }
+  75% {
+    translate: calc(var(--piece-size) * -0.04) 0;
+  }
+}
+
+@keyframes piece-check-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
 }
 
 /* ---------- 状态栏 ---------- */
@@ -300,6 +436,20 @@ body {
 
 .game__status[data-turn="black"] {
   --status-color: #c3ccd6;
+}
+
+.game__status[data-state="check"] {
+  color: #f0b45a;
+}
+
+.game__status[data-state="check"]::before {
+  background: #f0b45a;
+  box-shadow: 0 0 10px rgba(240, 180, 90, 0.7);
+}
+
+.game__status[data-state="over"] {
+  color: #ecdfbf;
+  font-weight: 600;
 }
 
 /* ---------- 对话框 ---------- */

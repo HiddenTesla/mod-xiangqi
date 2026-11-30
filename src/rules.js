@@ -227,3 +227,97 @@ const MOVE_GENERATORS = {
 export function getMoves(grid, piece) {
   return MOVE_GENERATORS[piece.type](grid, piece);
 }
+
+export function otherSide(side) {
+  return side === "red" ? "black" : "red";
+}
+
+export function findGeneral(grid, side) {
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = grid[row][col];
+      if (piece && piece.side === side && piece.type === "general") {
+        return piece;
+      }
+    }
+  }
+  return null;
+}
+
+// 在棋盘副本上试走一步，返回新棋盘与被吃棋子，不改动原局面。
+export function simulateMove(grid, from, to) {
+  const next = grid.map((row) => row.slice());
+  const piece = next[from.row][from.col];
+  const captured = next[to.row][to.col];
+  next[from.row][from.col] = null;
+  next[to.row][to.col] = { ...piece, col: to.col, row: to.row };
+  return { grid: next, captured };
+}
+
+// 某一方被哪些棋子攻击（含白脸将，因为将/帥的走法本身就包含同列对吃）
+export function findCheckers(grid, side) {
+  const general = findGeneral(grid, side);
+  const attackers = [];
+  if (!general) return attackers;
+
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = grid[row][col];
+      if (!piece || piece.side === side) continue;
+
+      const attacks = MOVE_GENERATORS[piece.type](grid, piece);
+      const hitsGeneral = attacks.some(
+        (move) =>
+          move.capture && move.col === general.col && move.row === general.row,
+      );
+      if (hitsGeneral) {
+        attackers.push({
+          id: piece.id,
+          type: piece.type,
+          col: piece.col,
+          row: piece.row,
+        });
+      }
+    }
+  }
+  return attackers;
+}
+
+export function isInCheck(grid, side) {
+  return findCheckers(grid, side).length > 0;
+}
+
+// 该步走完后自家是否会被将军（送将 / 被将而不解将）
+export function wouldLeaveInCheck(grid, piece, to) {
+  const { grid: next } = simulateMove(
+    grid,
+    { col: piece.col, row: piece.row },
+    to,
+  );
+  return isInCheck(next, piece.side);
+}
+
+// 全部伪合法走法，附带 legal 标记（legal=false 表示会送将）
+export function getMoveHints(grid, piece) {
+  return getMoves(grid, piece).map((move) => ({
+    ...move,
+    legal: !wouldLeaveInCheck(grid, piece, move),
+  }));
+}
+
+// 只保留走完后自家不被将军的走法
+export function getLegalMoves(grid, piece) {
+  return getMoveHints(grid, piece).filter((move) => move.legal);
+}
+
+export function hasAnyLegalMove(grid, side) {
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = grid[row][col];
+      if (!piece || piece.side !== side) continue;
+      if (getLegalMoves(grid, piece).length > 0) return true;
+    }
+  }
+  return false;
+}
+
