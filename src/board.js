@@ -1,0 +1,181 @@
+// 棋盘几何与初始布局定义。
+// 坐标系统：以「格」为单位归一化，CELL 为每格在 SVG 中的用户单位长度。
+export const COLS = 9;
+export const ROWS = 10;
+export const CELL = 100;
+export const PAD = 50;
+
+export const BOARD_WIDTH = (COLS - 1) * CELL + PAD * 2;
+export const BOARD_HEIGHT = (ROWS - 1) * CELL + PAD * 2;
+
+const X0 = PAD;
+const Y0 = PAD;
+const X1 = PAD + (COLS - 1) * CELL;
+const Y1 = PAD + (ROWS - 1) * CELL;
+const RIVER_Y = Y0 + 4.5 * CELL;
+
+// 棋盘坐标（列、行）转 SVG 坐标。
+export function toSvgX(col) {
+  return X0 + col * CELL;
+}
+
+export function toSvgY(row) {
+  return Y0 + row * CELL;
+}
+
+const PIECE_LABELS = {
+  red: {
+    general: "帥",
+    advisor: "仕",
+    elephant: "相",
+    horse: "馬",
+    chariot: "車",
+    cannon: "炮",
+    soldier: "兵",
+  },
+  black: {
+    general: "將",
+    advisor: "士",
+    elephant: "象",
+    horse: "馬",
+    chariot: "車",
+    cannon: "砲",
+    soldier: "卒",
+  },
+};
+
+const SIDE_NAMES = {
+  red: "红",
+  black: "黑",
+};
+
+const BACK_ROW = [
+  "chariot",
+  "horse",
+  "elephant",
+  "advisor",
+  "general",
+  "advisor",
+  "elephant",
+  "horse",
+  "chariot",
+];
+
+// 生成初始局面。黑方在上（row 0），红方在下（row 9）。
+export function createInitialPosition() {
+  const pieces = [];
+  let seq = 0;
+
+  const add = (side, type, col, row) => {
+    pieces.push({
+      id: `${side}-${type}-${seq++}`,
+      side,
+      type,
+      col,
+      row,
+      label: PIECE_LABELS[side][type],
+      sideName: SIDE_NAMES[side],
+    });
+  };
+
+  // 黑方
+  BACK_ROW.forEach((type, col) => add("black", type, col, 0));
+  [1, 7].forEach((col) => add("black", "cannon", col, 2));
+  [0, 2, 4, 6, 8].forEach((col) => add("black", "soldier", col, 3));
+
+  // 红方
+  BACK_ROW.forEach((type, col) => add("red", type, col, 9));
+  [1, 7].forEach((col) => add("red", "cannon", col, 7));
+  [0, 2, 4, 6, 8].forEach((col) => add("red", "soldier", col, 6));
+
+  return pieces;
+}
+
+function line(x1, y1, x2, y2, cls = "") {
+  const classAttr = cls ? ` class="${cls}"` : "";
+  return `<line${classAttr} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+}
+
+// 炮位、兵位的小拐角标记。
+function positionMarks(col, row) {
+  const x = toSvgX(col);
+  const y = toSvgY(row);
+  const gap = 12;
+  const len = 20;
+  const marks = [];
+
+  const directions = [];
+  if (col > 0) directions.push([-1, -1], [-1, 1]);
+  if (col < COLS - 1) directions.push([1, -1], [1, 1]);
+
+  for (const [dx, dy] of directions) {
+    const ox = x + dx * gap;
+    const oy = y + dy * gap;
+    marks.push(line(ox, oy, ox + dx * len, oy));
+    marks.push(line(ox, oy, ox, oy + dy * len));
+  }
+
+  return marks.join("");
+}
+
+// 生成整张棋盘的 SVG 字符串。
+export function createBoardSvg() {
+  const layers = [];
+
+  layers.push(`<defs>
+    <linearGradient id="board-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4e0b6" />
+      <stop offset="0.55" stop-color="#e9cf9b" />
+      <stop offset="1" stop-color="#d9b77e" />
+    </linearGradient>
+  </defs>`);
+
+  layers.push(
+    `<rect class="board__background" x="0" y="0" width="${BOARD_WIDTH}" height="${BOARD_HEIGHT}" rx="18" fill="url(#board-wood)" />`,
+  );
+
+  const grid = [];
+  for (let row = 0; row < ROWS; row++) {
+    grid.push(line(X0, toSvgY(row), X1, toSvgY(row)));
+  }
+  for (let col = 0; col < COLS; col++) {
+    const x = toSvgX(col);
+    if (col === 0 || col === COLS - 1) {
+      grid.push(line(x, Y0, x, Y1));
+    } else {
+      // 中间竖线在河界处断开
+      grid.push(line(x, Y0, x, toSvgY(4)));
+      grid.push(line(x, toSvgY(5), x, Y1));
+    }
+  }
+  // 九宫斜线
+  grid.push(line(toSvgX(3), Y0, toSvgX(5), toSvgY(2)));
+  grid.push(line(toSvgX(5), Y0, toSvgX(3), toSvgY(2)));
+  grid.push(line(toSvgX(3), toSvgY(7), toSvgX(5), Y1));
+  grid.push(line(toSvgX(5), toSvgY(7), toSvgX(3), Y1));
+
+  layers.push(`<g class="board__grid">${grid.join("")}</g>`);
+
+  const marks = [];
+  [2, 7].forEach((row) => {
+    [1, 7].forEach((col) => marks.push(positionMarks(col, row)));
+  });
+  [3, 6].forEach((row) => {
+    [0, 2, 4, 6, 8].forEach((col) => marks.push(positionMarks(col, row)));
+  });
+  layers.push(`<g class="board__marks">${marks.join("")}</g>`);
+
+  layers.push(
+    `<rect class="board__frame" x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" />`,
+  );
+  layers.push(
+    `<rect class="board__frame board__frame--outer" x="${X0 - 18}" y="${Y0 - 18}" width="${X1 - X0 + 36}" height="${Y1 - Y0 + 36}" rx="4" />`,
+  );
+
+  layers.push(
+    `<text class="board__river" x="${toSvgX(2)}" y="${RIVER_Y}" text-anchor="middle" dominant-baseline="central">楚 河</text>`,
+    `<text class="board__river" x="${toSvgX(6)}" y="${RIVER_Y}" text-anchor="middle" dominant-baseline="central">漢 界</text>`,
+  );
+
+  return `<svg class="board__svg" viewBox="0 0 ${BOARD_WIDTH} ${BOARD_HEIGHT}" role="img" aria-label="中国象棋棋盘">${layers.join("")}</svg>`;
+}

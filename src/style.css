@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system,
+    sans-serif;
+  background:
+    radial-gradient(circle at 50% 0%, #33414f 0%, #1a2128 55%, #10151a 100%)
+      fixed;
+  color: #e8e2d4;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 28px 16px 48px;
+}
+
+.app__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  color: #f0e6cf;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- 棋盘 ---------- */
+
+.board {
+  --board-w: min(90vw, 62vh, 620px);
+  --cell: calc(var(--board-w) / 9);
+  --piece-size: calc(var(--cell) * 0.9);
+
+  position: relative;
+  width: var(--board-w);
+  aspect-ratio: 9 / 10;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board__layer {
+  position: absolute;
+  inset: 0;
+}
+
+.board__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.board__grid line {
+  stroke: #6f4d26;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.board__marks line {
+  stroke: #6f4d26;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.board__frame {
+  fill: none;
+  stroke: #6f4d26;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.board__frame--outer {
+  stroke-width: 3;
+}
+
+.board__river {
+  fill: #8a6537;
+  font-family: "KaiTi", "STKaiti", "Kaiti SC", "SimSun", serif;
+  font-size: 56px;
+  letter-spacing: 8px;
+  font-weight: 600;
+}
+
+/* ---------- 棋子 ---------- */
+
+.board__layer--pieces {
+  pointer-events: none;
+}
+
+.piece {
+  position: absolute;
+  width: var(--piece-size);
+  height: var(--piece-size);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: "KaiTi", "STKaiti", "Kaiti SC", "SimSun", serif;
+  font-size: calc(var(--piece-size) * 0.58);
+  font-weight: 700;
+  line-height: 1;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fdf7e8 0%,
+    #f3e2ba 48%,
+    #d8ba82 100%
+  );
+  box-shadow:
+    0 3px 5px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(122, 86, 42, 0.55),
+    inset 0 -3px 6px rgba(150, 110, 60, 0.25);
+}
+
+.piece::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  border: calc(var(--piece-size) * 0.035) solid currentColor;
+  opacity: 0.85;
+}
+
+.piece--red {
+  color: #b02e26;
+}
+
+.piece--black {
+  color: #22262b;
+}
+
+/* ---------- 状态栏 ---------- */
+
+.app__status {
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: #c9bfa8;
+}
