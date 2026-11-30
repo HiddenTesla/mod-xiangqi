@@ -546,6 +546,21 @@ body {
   outline-offset: 1px;
 }
 
+.edit-panel__warning {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid rgba(200, 69, 60, 0.45);
+  border-radius: 8px;
+  background: rgba(176, 46, 38, 0.16);
+  color: #f3b4ad;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.edit-panel__warning[hidden] {
+  display: none;
+}
+
 .edit-palette {
   display: flex;
   flex-wrap: wrap;

@@ -102,6 +102,7 @@ const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
 const editInitialBtn = requireElement<HTMLButtonElement>("#edit-initial");
 const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
+const editWarningEl = requireElement<HTMLElement>("#edit-warning");
 const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
 const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
 const editTurnButtons = Array.from(
@@ -364,6 +365,7 @@ function render(): void {
   updateControls();
   syncEditBrush();
   syncEditFen();
+  syncEditIssues();
 }
 
 // 按钮可用性：没有棋谱时不能悔棋，编辑时隐藏
@@ -585,6 +587,45 @@ function syncEditFen(): void {
   editFenInput.value = edit.active ? toFen(state.grid, state.turn) : "";
 }
 
+// 编辑局面的合法性提示：将/帥数量与「先行方不能照将对方」
+function getEditIssues(): string[] {
+  const issues: string[] = [];
+
+  let redGenerals = 0;
+  let blackGenerals = 0;
+  for (const row of state.grid) {
+    for (const piece of row) {
+      if (piece?.type !== "general") continue;
+      if (piece.side === "red") redGenerals += 1;
+      else blackGenerals += 1;
+    }
+  }
+  if (redGenerals > 1) issues.push("红方将/帥多于一个");
+  if (blackGenerals > 1) issues.push("黑方将/帥多于一个");
+
+  // 轮到走棋的一方若正在照将对方，则局面不合法（对方来不及应将）
+  if (isInCheck(state.grid, otherSide(state.turn))) {
+    issues.push(`先行方（${SIDE_NAMES[state.turn]}）正在照将对方`);
+  }
+
+  return issues;
+}
+
+// 刷新编辑校验提示，并据此启用/禁用「完成」
+function syncEditIssues(): void {
+  if (!edit.active) {
+    editDoneBtn.disabled = false;
+    editWarningEl.hidden = true;
+    editWarningEl.textContent = "";
+    return;
+  }
+
+  const issues = getEditIssues();
+  editDoneBtn.disabled = issues.length > 0;
+  editWarningEl.hidden = issues.length === 0;
+  editWarningEl.textContent = issues.join("；");
+}
+
 // 通用确认框：返回用户是否点击了「确定」
 function confirmAction(message: string): Promise<boolean> {
   confirmMessageEl.textContent = message;
@@ -754,6 +795,8 @@ function deactivateEdit(): void {
 // 结束编辑：save=true 保留摆好的局面并清空棋谱，否则恢复到编辑前
 function exitEditMode(save: boolean): void {
   if (!edit.active) return;
+  // 局面不满足限制时不允许完成（与按钮禁用双重保险）
+  if (save && getEditIssues().length > 0) return;
   const snapshot = edit.snapshot;
   deactivateEdit();
 
