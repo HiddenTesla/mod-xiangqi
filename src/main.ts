@@ -29,6 +29,7 @@ import {
   getMoveHints,
   isInCheck,
   isInside,
+  isStandardElephantPoint,
   otherSide,
   simulateMove,
 } from "./rules";
@@ -887,12 +888,6 @@ const ADVISOR_POINTS: Record<Side, readonly Point[]> = {
   black: [[0, 3], [0, 5], [1, 4], [2, 3], [2, 5]],
 };
 
-// 相/象可站立的 7 个象眼点
-const ELEPHANT_POINTS: Record<Side, readonly Point[]> = {
-  red: [[9, 2], [9, 6], [7, 0], [7, 4], [7, 8], [5, 2], [5, 6]],
-  black: [[0, 2], [0, 6], [2, 0], [2, 4], [2, 8], [4, 2], [4, 6]],
-};
-
 function isOnPoint(points: readonly Point[], row: number, col: number): boolean {
   return points.some(([r, c]) => r === row && c === col);
 }
@@ -945,7 +940,7 @@ function getSoftIssues(): string[] {
           }
           break;
         case "elephant":
-          if (!isOnPoint(ELEPHANT_POINTS[side], row, col)) {
+          if (!isStandardElephantPoint(side, row, col)) {
             misplacedElephant[side] = true;
           }
           break;

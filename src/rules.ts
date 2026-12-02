@@ -398,29 +398,85 @@ export function hasAnyLegalMove(
   return false;
 }
 
-// 子力不足：双方均无车/马/炮；兵/卒若有，也只能停在对方底线（底兵）。
-// 此局面下双方理论上已无法将杀或困毙，应判和。仅在双方都有将/帥时生效。
+// 相/象的 7 个标准象位（己方半场）
+const ELEPHANT_POINTS: Record<Side, ReadonlyArray<readonly [number, number]>> = {
+  red: [[9, 2], [9, 6], [7, 0], [7, 4], [7, 8], [5, 2], [5, 6]],
+  black: [[0, 2], [0, 6], [2, 0], [2, 4], [2, 8], [4, 2], [4, 6]],
+};
+
+// 相/象是否在标准象位上
+export function isStandardElephantPoint(
+  side: Side,
+  row: number,
+  col: number,
+): boolean {
+  return ELEPHANT_POINTS[side].some(([r, c]) => r === row && c === col);
+}
+
+// 子力不足：双方理论上无法将杀或困毙的几种典型局面，应判和。
+// 仅在双方都有将/帥时生效。已覆盖：
+// 1) 双方均无车/马/炮；兵/卒若有，也只能停在对方底线（底兵）；
+// 2) 一方仅剩单将，另一方只剩一炮（无仕、无车马兵；相不计数量，
+//    但若存在必须位于标准象位，否则可形成炮架将杀）。
 export function hasInsufficientMaterial(grid: Grid): boolean {
-  const hasGeneral: Record<Side, boolean> = { red: false, black: false };
+  const pieces: Piece[] = [];
+  const generalCount: Record<Side, number> = { red: 0, black: 0 };
   for (const row of grid) {
     for (const piece of row) {
       if (!piece) continue;
-      if (
-        piece.type === "chariot" ||
-        piece.type === "horse" ||
-        piece.type === "cannon"
-      ) {
-        return false;
-      }
-      // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
-      if (piece.type === "soldier") {
-        const baseline = piece.side === "red" ? 0 : ROWS - 1;
-        if (piece.row !== baseline) return false;
-      }
-      if (piece.type === "general") hasGeneral[piece.side] = true;
+      pieces.push(piece);
+      if (piece.type === "general") generalCount[piece.side] += 1;
     }
   }
-  return hasGeneral.red && hasGeneral.black;
+
+  // 双方都必须有将/帥
+  if (generalCount.red === 0 || generalCount.black === 0) return false;
+
+  // 情况 2：一方仅剩单将，另一方只剩一炮（仕可作炮架，故无仕）
+  const cannons = pieces.filter((piece) => piece.type === "cannon");
+  const extraPieces = pieces.filter(
+    (piece) =>
+      piece.type !== "general" &&
+      piece.type !== "cannon" &&
+      piece.type !== "elephant",
+  );
+  if (cannons.length === 1 && extraPieces.length === 0) {
+    const misplacedElephant = pieces.some(
+      (piece) =>
+        piece.type === "elephant" &&
+        !isStandardElephantPoint(piece.side, piece.row, piece.col),
+    );
+    if (!misplacedElephant) {
+      for (const side of ["red", "black"] as const) {
+        const other = otherSide(side);
+        if (
+          generalCount[side] === 1 &&
+          generalCount[other] === 1 &&
+          pieces.filter((piece) => piece.side === side).length === 1 &&
+          cannons[0].side === other
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
+  // 情况 1：双方均无车/马/炮；兵/卒只能是底兵
+  for (const piece of pieces) {
+    if (
+      piece.type === "chariot" ||
+      piece.type === "horse" ||
+      piece.type === "cannon"
+    ) {
+      return false;
+    }
+    // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
+    if (piece.type === "soldier") {
+      const baseline = piece.side === "red" ? 0 : ROWS - 1;
+      if (piece.row !== baseline) return false;
+    }
+  }
+  return true;
 }
 
 // 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）/ draw（和棋）
