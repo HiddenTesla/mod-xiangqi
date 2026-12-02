@@ -93,6 +93,8 @@ interface EditState {
 
 const boardEl = requireElement<HTMLElement>("#board");
 const gameEl = requireElement<HTMLElement>(".game");
+const gameMainEl = requireElement<HTMLElement>(".game__main");
+const boardColEl = requireElement<HTMLElement>(".game__board-col");
 const statusEl = requireElement<HTMLElement>("#status");
 const rulesListEl = requireElement<HTMLElement>("#rules-list");
 const movesEl = requireElement<HTMLElement>("#moves");
@@ -1079,7 +1081,40 @@ function startEdit(): void {
 
   gameEl.classList.add("is-editing");
   editPanel.hidden = false;
+  updateEditLayout();
   render();
+}
+
+// 页面够宽时把编辑面板放到棋盘左侧，太窄（页面瘦长）时仍放在下方
+function updateEditLayout(): void {
+  // 窄屏下主区域已改为上下堆叠，编辑面板保持在棋盘下方
+  const stacked = getComputedStyle(gameMainEl).flexDirection === "column";
+  if (!edit.active || stacked) {
+    gameEl.classList.remove("is-edit-left");
+    return;
+  }
+
+  const gameStyle = getComputedStyle(gameEl);
+  const editWidth = parseFloat(gameStyle.getPropertyValue("--edit-w")) || 268;
+  const movesWidth = parseFloat(gameStyle.getPropertyValue("--moves-w")) || 232;
+  const horizontalPadding =
+    parseFloat(gameStyle.paddingLeft) + parseFloat(gameStyle.paddingRight);
+  const mainGap = parseFloat(getComputedStyle(gameMainEl).columnGap) || 0;
+  const columnGap = parseFloat(getComputedStyle(boardColEl).columnGap) || 0;
+
+  // 左侧编辑栏 + 棋盘 + 棋谱面板 + 各列间距 + 页面左右内边距
+  const needed =
+    editWidth +
+    columnGap +
+    boardEl.getBoundingClientRect().width +
+    mainGap +
+    movesWidth +
+    horizontalPadding;
+
+  gameEl.classList.toggle(
+    "is-edit-left",
+    needed <= document.documentElement.clientWidth,
+  );
 }
 
 // 仅关闭编辑界面，不处理局面（供直接覆盖局面的场景使用）
@@ -1089,6 +1124,7 @@ function deactivateEdit(): void {
   edit.snapshot = null;
   editPanel.hidden = true;
   gameEl.classList.remove("is-editing");
+  gameEl.classList.remove("is-edit-left");
 }
 
 // 结束编辑：save=true 保留摆好的局面并清空棋谱，否则恢复到编辑前
@@ -1357,6 +1393,8 @@ setupBoard();
 setupNotationStyles();
 render();
 syncNotationButtons();
+
+window.addEventListener("resize", updateEditLayout);
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);

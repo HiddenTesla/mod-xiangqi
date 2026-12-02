@@ -31,6 +31,9 @@ body {
 
 .game {
   --board-w: min(90vw, 62vh, 620px);
+  /* 编辑面板放在棋盘左侧时的宽度，脚本按此计算可用空间 */
+  --edit-w: 268px;
+  --moves-w: 232px;
 
   flex: 1;
   display: flex;
@@ -101,6 +104,11 @@ body {
 
 .rules-panel__item--empty {
   color: #6f7780;
+}
+
+/* 编辑局面时隐藏「当前自定义规则」面板（规则编辑器已在编辑面板内） */
+.game.is-editing .rules-panel {
+  display: none;
 }
 
 .game__title {
@@ -555,6 +563,120 @@ body {
   display: none;
 }
 
+/* 宽屏编辑：编辑面板放到棋盘左侧（脚本按可用宽度切换 is-edit-left） */
+.game.is-edit-left .game__board-col {
+  display: grid;
+  grid-template-columns: var(--edit-w) var(--board-w);
+  grid-template-areas:
+    "edit board"
+    "edit bar";
+  align-items: start;
+}
+
+.game.is-edit-left .board {
+  grid-area: board;
+}
+
+.game.is-edit-left .game__bar {
+  grid-area: bar;
+}
+
+.game.is-edit-left .edit-panel {
+  grid-area: edit;
+  gap: 8px;
+  width: auto;
+  min-height: 0;
+  /* 高度与棋盘一致，内容过多时面板内部滚动 */
+  max-height: calc(var(--board-w) * 10 / 9);
+  align-self: stretch;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+/* 左侧栏较窄：整体收紧尺寸，避免面板内部滚动 */
+.game.is-edit-left .edit-panel__palettes,
+.game.is-edit-left .edit-palette {
+  gap: 4px;
+}
+
+.game.is-edit-left .edit-piece {
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+}
+
+.game.is-edit-left .rule-options.rule-options--inline {
+  gap: 6px;
+}
+
+.game.is-edit-left .rule-options--inline .rule-option {
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.game.is-edit-left .rule-option__name {
+  font-size: 13px;
+}
+
+.game.is-edit-left .rule-option__note {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.game.is-edit-left .edit-panel__tools {
+  gap: 6px;
+}
+
+.game.is-edit-left .edit-panel__tools .button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.game.is-edit-left .edit-turn__option {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+/* 工具按钮固定在面板底部，滚动时也随时可用 */
+.game.is-edit-left .edit-panel__tools {
+  position: sticky;
+  bottom: -10px;
+  z-index: 1;
+  margin: auto -12px -10px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid rgba(224, 177, 99, 0.25);
+  background: rgba(38, 43, 48, 0.94);
+  backdrop-filter: blur(4px);
+}
+
+/* 左侧栏较窄：FEN 标签与载入按钮一行，输入框独占一行 */
+.game.is-edit-left .edit-fen {
+  flex-wrap: wrap;
+}
+
+.game.is-edit-left .edit-fen__label {
+  order: 1;
+}
+
+.game.is-edit-left #edit-load-fen {
+  order: 2;
+  margin-left: auto;
+}
+
+.game.is-edit-left .edit-fen__input {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.game.is-edit-left .edit-rules {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.game.is-edit-left .edit-panel__cancel {
+  margin-left: 0;
+}
+
 .edit-panel__palettes {
   display: flex;
   flex-direction: column;
@@ -758,7 +880,7 @@ body {
 .moves {
   display: flex;
   flex-direction: column;
-  width: 232px;
+  width: var(--moves-w);
   height: calc(var(--board-w) * 10 / 9);
   padding: 10px 12px 8px;
   border: 1px solid rgba(255, 255, 255, 0.08);
