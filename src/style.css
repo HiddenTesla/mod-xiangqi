@@ -766,12 +766,51 @@ body {
   background: rgba(255, 255, 255, 0.04);
 }
 
-.moves__title {
+.moves__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   margin: 0 0 6px;
+}
+
+.moves__title {
+  margin: 0;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.2em;
   color: #8b939c;
+}
+
+.moves__styles {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.moves__style {
+  padding: 1px 5px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #8b939c;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.moves__style:hover {
+  color: #dbe2e9;
+}
+
+.moves__style[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f1f5f9;
 }
 
 .moves__list {
@@ -806,6 +845,10 @@ body {
 
 .moves__san--black {
   color: #cbd3db;
+}
+
+.moves__gap {
+  color: #5f676f;
 }
 
 .moves__san.is-latest {
