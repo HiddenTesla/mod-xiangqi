@@ -16,6 +16,7 @@ import { applyFont, getStoredFontId } from "./fonts";
 import { setupMenuBar } from "./menu";
 import {
   NOTATION_STYLE_NAMES,
+  NOTATION_STYLES,
   formatHistory,
   type FormattedMove,
   type NotationStyle,
@@ -361,9 +362,9 @@ function renderMoves(): void {
   movesEl.scrollTop = movesEl.scrollHeight;
 }
 
-// 记谱方式切换按钮（中文 / WXF / UCI）
+// 记谱方式切换按钮（中文 / 中文半角 / WXF / UCI）
 function setupNotationStyles(): void {
-  for (const style of ["chinese", "wxf", "uci"] as const) {
+  for (const style of NOTATION_STYLES) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "moves__style";

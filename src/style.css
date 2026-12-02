@@ -768,9 +768,10 @@ body {
 
 .moves__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin: 0 0 6px;
 }
 
@@ -791,7 +792,7 @@ body {
 }
 
 .moves__style {
-  padding: 1px 7px;
+  padding: 1px 5px;
   border: none;
   border-radius: 4px;
   background: transparent;

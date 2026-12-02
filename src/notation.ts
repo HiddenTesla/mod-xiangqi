@@ -24,13 +24,23 @@ const STEP_COUNT_PIECES: ReadonlySet<PieceType> = new Set<PieceType>([
 ]);
 
 // 棋谱可选的渲染方式
-export type NotationStyle = "chinese" | "wxf" | "uci";
+// chinese：中文记谱，黑方用全角数字（规范显示）；chineseHalf：中文记谱，黑方用半角数字
+export type NotationStyle = "chinese" | "chineseHalf" | "wxf" | "uci";
 
 export const NOTATION_STYLE_NAMES: Record<NotationStyle, string> = {
   chinese: "中文",
+  chineseHalf: "中文半角",
   wxf: "WXF",
   uci: "UCI",
 };
+
+// 按钮显示顺序
+export const NOTATION_STYLES: readonly NotationStyle[] = [
+  "chinese",
+  "chineseHalf",
+  "wxf",
+  "uci",
+];
 
 // 中文记谱的棋子名称（车/马/炮两面同字，帅/将、仕/士、相/象、兵/卒区分）
 const CN_PIECE_NAMES: Record<Side, Record<PieceType, string>> = {
@@ -54,7 +64,20 @@ const CN_PIECE_NAMES: Record<Side, Record<PieceType, string>> = {
   },
 };
 
+// 中文记谱：红方用汉字数字，黑方用全角阿拉伯数字（《中国象棋电脑应用规范》）
 const CN_DIGITS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
+const FULLWIDTH_DIGITS = [
+  "０",
+  "１",
+  "２",
+  "３",
+  "４",
+  "５",
+  "６",
+  "７",
+  "８",
+  "９",
+];
 
 // ICCS/UCCI 坐标
 export function cellToSquare(cell: Cell): string {
@@ -75,11 +98,11 @@ export function fileNumber(side: Side, col: number): number {
   return side === "red" ? 9 - col : col + 1;
 }
 
-// 红方用汉字数字，黑方用阿拉伯数字
-function numeral(side: Side, value: number): string {
-  return side === "red"
-    ? (CN_DIGITS[value - 1] ?? String(value))
-    : String(value);
+// 路数/步数的数字：红方汉字；黑方默认全角，可按需用半角
+function numeral(side: Side, value: number, halfWidth = false): string {
+  if (side === "red") return CN_DIGITS[value - 1] ?? String(value);
+  if (halfWidth) return String(value);
+  return FULLWIDTH_DIGITS[value] ?? String(value);
 }
 
 // 同一路上同方同兵种的棋子，按「前 → 后」排序（靠近对方底线者为前）
@@ -96,28 +119,42 @@ function sameFileLine(piece: Piece, grid: Grid, col: number): Piece[] {
   return line;
 }
 
-// WXF 消歧前缀：+（前）/ -（后）/ =（中间）。WXF 只定义前/后，三子取中间为 =
-function wxfPrefix(piece: Piece, grid: Grid, col: number): string {
-  const line = sameFileLine(piece, grid, col);
-  if (line.length < 2) return "";
-  const index = line.findIndex((other) => other.id === piece.id);
-  if (index < 0) return "";
+// 仕/相 在同一路上不需要前/后：能退的一定在前，能进的一定在后，动作字已能区分
+function needsOrderPrefix(type: PieceType): boolean {
+  return type !== "advisor" && type !== "elephant";
+}
+
+// 中文前缀：两子 前/后；三子 前/中/后；四子以上用「一、二、三…」代替「前」与起点路数
+function orderPrefix(lineSize: number, index: number): string {
+  if (lineSize === 2) return index === 0 ? "前" : "后";
+  if (lineSize === 3) return ["前", "中", "后"][index] ?? "";
+  return CN_DIGITS[index] ?? String(index + 1);
+}
+
+// WXF 前缀：+（前）/ -（后）/ =（中间）；WXF 语法只有这三个符号
+function wxfOrderPrefix(lineSize: number, index: number): string {
   if (index === 0) return "+";
-  if (index === line.length - 1) return "-";
+  if (index === lineSize - 1) return "-";
   return "=";
 }
 
-// 中文记谱消歧：前/后（两子）、前/中/后（三子）；四子以上用「前、二、三…、后」
-function chinesePrefix(piece: Piece, grid: Grid, col: number): string {
-  const line = sameFileLine(piece, grid, col);
-  if (line.length < 2) return "";
-  const index = line.findIndex((other) => other.id === piece.id);
-  if (index < 0) return "";
-  if (line.length === 2) return index === 0 ? "前" : "后";
-  if (line.length === 3) return ["前", "中", "后"][index] ?? "";
-  if (index === 0) return "前";
-  if (index === line.length - 1) return "后";
-  return numeral(piece.side, index + 1);
+// 其他路上是否也有两个以上同方同兵种的棋子：
+// 此时「前/后」无法定位是哪一路，必须同时报出起点路数（如「前兵三进一」）
+function hasDuplicateOtherLine(piece: Piece, grid: Grid): boolean {
+  const counts = new Map<number, number>();
+  for (const row of grid) {
+    for (const other of row) {
+      if (!other || other.side !== piece.side || other.type !== piece.type) {
+        continue;
+      }
+      counts.set(other.col, (counts.get(other.col) ?? 0) + 1);
+    }
+  }
+  let duplicated = 0;
+  for (const count of counts.values()) {
+    if (count > 1) duplicated += 1;
+  }
+  return duplicated > 1;
 }
 
 // 进/退/平 以及随兵种而变的数值
@@ -152,8 +189,10 @@ function describeGeometry(piece: Piece, from: Cell, to: Cell): MoveGeometry {
 }
 
 export interface FormattedMove {
-  // 中文记谱，如 "炮二平五"、"前马进七"
+  // 中文记谱（黑方全角数字），如 "炮二平五"、"前兵三进一"、"马８进７"
   chinese: string;
+  // 中文记谱（黑方半角数字），如 "马8进7"
+  chineseHalf: string;
   // WXF 记谱，如 "C2.5"、"+R2+1"
   wxf: string;
   // ICCS/UCCI 纯坐标，如 "h2e2"
@@ -171,13 +210,24 @@ export function formatMove(
   const { wxfSymbol, chineseAction, value } = describeGeometry(piece, from, to);
   const file = fileNumber(side, from.col);
 
-  // 同路同兵种时不记起点路数，改用前/后 等前缀
-  const prefix = chinesePrefix(piece, grid, from.col);
-  const origin = prefix ? "" : numeral(side, file);
+  // 同一路上有多个同兵种时，用前/后等前缀代替起点路数；
+  // 若别路也有多个同兵种，前缀不足以定位，需同时报出起点路数。
+  const line = sameFileLine(piece, grid, from.col);
+  const index = line.findIndex((other) => other.id === piece.id);
+  const useOrder = needsOrderPrefix(piece.type) && line.length > 1 && index >= 0;
+  const origin =
+    useOrder && !hasDuplicateOtherLine(piece, grid) ? null : file;
+  const prefix = useOrder ? orderPrefix(line.length, index) : "";
+
+  const chineseText = (halfWidth: boolean): string => {
+    const originText = origin === null ? "" : numeral(side, origin, halfWidth);
+    return `${prefix}${name}${originText}${chineseAction}${numeral(side, value, halfWidth)}`;
+  };
 
   return {
-    chinese: `${prefix}${name}${origin}${chineseAction}${numeral(side, value)}`,
-    wxf: `${wxfPrefix(piece, grid, from.col)}${PIECE_LETTERS[piece.type]}${file}${wxfSymbol}${value}`,
+    chinese: chineseText(false),
+    chineseHalf: chineseText(true),
+    wxf: `${useOrder ? wxfOrderPrefix(line.length, index) : ""}${PIECE_LETTERS[piece.type]}${file}${wxfSymbol}${value}`,
     uci: `${cellToSquare(from)}${cellToSquare(to)}`,
   };
 }
@@ -212,7 +262,7 @@ export function formatHistory(
 
     moves[i] = piece
       ? formatMove(replay, piece, record.from, record.to)
-      : { chinese: "", wxf: "", uci: "" };
+      : { chinese: "", chineseHalf: "", wxf: "", uci: "" };
   }
 
   return moves;
