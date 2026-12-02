@@ -111,6 +111,19 @@
                 恢复默认字体
               </button>
             </li>
+            <li class="menu__separator" role="separator"></li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitemcheckbox"
+                aria-checked="false"
+                data-action="flip-board"
+              >
+                <span>翻转棋盘</span>
+                <span class="menu__check" aria-hidden="true">✓</span>
+              </button>
+            </li>
           </ul>
         </div>
       </nav>
@@ -125,7 +138,21 @@
             <ul class="rules-panel__list" id="rules-list"></ul>
           </aside>
           <div class="game__board-col">
-            <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+            <div class="board-wrap">
+              <span
+                class="board-side board-side--top board-side--black"
+                id="board-side-top"
+              >
+                黑方
+              </span>
+              <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+              <span
+                class="board-side board-side--bottom board-side--red"
+                id="board-side-bottom"
+              >
+                红方
+              </span>
+            </div>
             <div
               class="edit-panel"
               id="edit-panel"
@@ -136,15 +163,15 @@
               <div class="edit-panel__palettes">
                 <div
                   class="edit-palette"
-                  id="edit-palette-red"
-                  role="toolbar"
-                  aria-label="红方棋子"
-                ></div>
-                <div
-                  class="edit-palette"
                   id="edit-palette-black"
                   role="toolbar"
                   aria-label="黑方棋子"
+                ></div>
+                <div
+                  class="edit-palette"
+                  id="edit-palette-red"
+                  role="toolbar"
+                  aria-label="红方棋子"
                 ></div>
               </div>
               <div class="edit-fen">
@@ -211,6 +238,23 @@
                   title="恢复初始局面"
                 >
                   初始
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-flip"
+                  aria-pressed="false"
+                  title="以棋盘中心翻转视角（180°），局面不变"
+                >
+                  翻转
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  id="edit-swap"
+                  title="红黑双方互换：棋子换成对方同兵种，并旋转 180° 使红方仍在下"
+                >
+                  交换
                 </button>
                 <div class="edit-turn" role="group" aria-label="走子方">
                   <button

@@ -91,8 +91,38 @@ interface EditState {
   snapshot: EditSnapshot | null;
 }
 
+// 拖曳来源：棋盘上的棋子，或编辑面板棋盒（调色板）里的棋子
+type DragSource =
+  | {
+      kind: "piece";
+      pieceId: string;
+      from: Cell;
+      side: Side;
+      type: PieceType;
+      label: string;
+    }
+  | { kind: "palette"; side: Side; type: PieceType; label: string };
+
+interface DragState {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  source: DragSource;
+  sourceEl: HTMLElement | null;
+  sourceSize: number;
+  active: boolean;
+  ghost: HTMLElement | null;
+}
+
+// 超过该距离才视为拖曳，避免影响单击
+const DRAG_THRESHOLD = 4;
+
 const boardEl = requireElement<HTMLElement>("#board");
+const boardSideTopEl = requireElement<HTMLElement>("#board-side-top");
+const boardSideBottomEl = requireElement<HTMLElement>("#board-side-bottom");
 const gameEl = requireElement<HTMLElement>(".game");
+const gameMainEl = requireElement<HTMLElement>(".game__main");
+const boardColEl = requireElement<HTMLElement>(".game__board-col");
 const statusEl = requireElement<HTMLElement>("#status");
 const rulesListEl = requireElement<HTMLElement>("#rules-list");
 const movesEl = requireElement<HTMLElement>("#moves");
@@ -111,11 +141,17 @@ const fenErrorEl = requireElement<HTMLElement>("#fen-error");
 const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
 
 const editPanel = requireElement<HTMLElement>("#edit-panel");
+const editPalettesEl = requireElement<HTMLElement>(".edit-panel__palettes");
 const editPaletteRed = requireElement<HTMLElement>("#edit-palette-red");
 const editPaletteBlack = requireElement<HTMLElement>("#edit-palette-black");
 const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
 const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
 const editInitialBtn = requireElement<HTMLButtonElement>("#edit-initial");
+const editFlipBtn = requireElement<HTMLButtonElement>("#edit-flip");
+const editSwapBtn = requireElement<HTMLButtonElement>("#edit-swap");
+const boardFlipMenuItem = requireElement<HTMLElement>(
+  '[data-action="flip-board"]',
+);
 const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
 const editWarningEl = requireElement<HTMLElement>("#edit-warning");
@@ -183,8 +219,19 @@ const edit: EditState = {
 let markersEl: HTMLElement;
 let piecesEl: HTMLElement;
 let fxEl: HTMLElement;
+let dropEl: HTMLElement;
 let hintTimer = 0;
 let hintPendingKey: string | null = null;
+// 是否翻转棋盘视角（显示 → 翻转棋盘），仅影响显示与点击映射
+let boardFlipped = false;
+let dragState: DragState | null = null;
+// 拖曳结束后浏览器可能补发一次 click，需要忽略
+let suppressNextClick = false;
+
+// 编辑时右键弹出的「放置/擦除」菜单
+let pieceMenuEl: HTMLElement | null = null;
+let pieceMenuBackdropEl: HTMLElement | null = null;
+let pieceMenuCell: Cell | null = null;
 
 // 棋盘坐标转容器内的百分比位置。
 function toPercentX(col: number): number {
@@ -193,6 +240,17 @@ function toPercentX(col: number): number {
 
 function toPercentY(row: number): number {
   return ((PAD + row * CELL) / BOARD_HEIGHT) * 100;
+}
+
+// 显示用的百分比位置：翻转视角时绕棋盘中心镜像
+function displayX(col: number): number {
+  const x = toPercentX(col);
+  return boardFlipped ? 100 - x : x;
+}
+
+function displayY(row: number): number {
+  const y = toPercentY(row);
+  return boardFlipped ? 100 - y : y;
 }
 
 function isSameCell(a: Cell | null, b: Cell | null): boolean {
@@ -220,6 +278,9 @@ function setupBoard(): void {
 
   fxEl = createLayer("board__layer--fx");
   boardEl.append(fxEl);
+
+  dropEl = createLayer("board__layer--drop");
+  boardEl.append(dropEl);
 }
 
 function createPieceEl(piece: Piece): HTMLElement {
@@ -229,8 +290,8 @@ function createPieceEl(piece: Piece): HTMLElement {
   el.dataset.pieceId = piece.id;
   el.dataset.side = piece.side;
   el.dataset.type = piece.type;
-  el.style.left = `${toPercentX(piece.col)}%`;
-  el.style.top = `${toPercentY(piece.row)}%`;
+  el.style.left = `${displayX(piece.col)}%`;
+  el.style.top = `${displayY(piece.row)}%`;
   el.title = `${piece.sideName}方${piece.label}`;
 
   if (isSameCell(state.selected, piece)) {
@@ -256,8 +317,8 @@ function createPieceEl(piece: Piece): HTMLElement {
 function createMarkerEl(move: MoveHint): HTMLElement {
   const el = document.createElement("div");
   el.className = move.legal ? "marker" : "marker marker--forbidden";
-  el.style.left = `${toPercentX(move.col)}%`;
-  el.style.top = `${toPercentY(move.row)}%`;
+  el.style.left = `${displayX(move.col)}%`;
+  el.style.top = `${displayY(move.row)}%`;
   if (!move.legal) el.title = "此走法会导致自家被将军";
   return el;
 }
@@ -292,8 +353,8 @@ function renderAttackers(): void {
     el.className = hint.pinned
       ? "attacker-ring attacker-ring--pinned"
       : "attacker-ring";
-    el.style.left = `${toPercentX(attacker.col)}%`;
-    el.style.top = `${toPercentY(attacker.row)}%`;
+    el.style.left = `${displayX(attacker.col)}%`;
+    el.style.top = `${displayY(attacker.row)}%`;
     return el;
   });
   fxEl.replaceChildren(...els);
@@ -424,7 +485,7 @@ function setNotationStyle(style: NotationStyle): void {
 
 function updateStatus(): void {
   if (edit.active) {
-    statusEl.textContent = "编辑局面 · 左键放置，右键擦除";
+    statusEl.textContent = "编辑局面 · 左键放置/拖动，右键菜单";
     statusEl.dataset.turn = state.turn;
     statusEl.dataset.state = "edit";
     return;
@@ -465,7 +526,10 @@ function render(): void {
   updateStatus();
   updateControls();
   syncRulesPanel();
+  syncSideLabels();
+  syncEditPalettes();
   syncEditBrush();
+  syncEditFlip();
   syncEditFen();
   syncEditRules();
   syncEditIssues();
@@ -484,6 +548,33 @@ function syncRulesPanel(): void {
     return li;
   });
   rulesListEl.replaceChildren(...items);
+}
+
+// 棋盘上下两端的红黑标识：翻转视角时对调，避免靠将/帥位置猜测朝向
+function syncSideLabels(): void {
+  setSideLabel(boardSideTopEl, boardFlipped ? "red" : "black");
+  setSideLabel(boardSideBottomEl, boardFlipped ? "black" : "red");
+}
+
+function setSideLabel(el: HTMLElement, side: Side): void {
+  el.textContent = SIDE_NAMES[side];
+  el.classList.toggle("board-side--red", side === "red");
+  el.classList.toggle("board-side--black", side === "black");
+}
+
+// 棋盒（调色板）行顺序跟随棋盘朝向：标准视图黑方在上，翻转后红方在上
+function syncEditPalettes(): void {
+  editPalettesEl.classList.toggle("is-flipped", boardFlipped);
+}
+
+// 翻转棋盘视角：棋子与棋盘显示上下镜像，对局状态不变
+function toggleBoardFlip(): boolean {
+  boardFlipped = !boardFlipped;
+  closePieceMenu();
+  // 编辑器按钮与「显示 → 翻转棋盘」共用同一状态
+  boardFlipMenuItem.setAttribute("aria-checked", String(boardFlipped));
+  render();
+  return boardFlipped;
 }
 
 // 编辑面板内回显当前规则
@@ -507,8 +598,13 @@ function updateControls(): void {
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
 function cellFromEvent(event: MouseEvent): Cell | null {
   const rect = boardEl.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH;
-  const y = ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT;
+  let x = ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH;
+  let y = ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT;
+  // 翻转视角下，先把指针位置映射回棋盘坐标
+  if (boardFlipped) {
+    x = BOARD_WIDTH - x;
+    y = BOARD_HEIGHT - y;
+  }
   const col = Math.round((x - PAD) / CELL);
   const row = Math.round((y - PAD) / CELL);
   if (!isInside(col, row)) return null;
@@ -727,6 +823,12 @@ function syncEditBrush(): void {
     option.classList.toggle("is-active", active);
     option.setAttribute("aria-pressed", String(active));
   }
+}
+
+// 编辑器的「翻转」按钮是视角开关，与当前翻转状态同步
+function syncEditFlip(): void {
+  editFlipBtn.classList.toggle("is-active", boardFlipped);
+  editFlipBtn.setAttribute("aria-pressed", String(boardFlipped));
 }
 
 // 在编辑面板内实时回显当前局面的 FEN
@@ -993,6 +1095,18 @@ function editCell(cell: Cell, forceErase = false): void {
   render();
 }
 
+// 在交叉点放置指定棋子（右键菜单 / 棋盒拖放共用），不做合法性校验
+function placeEditPiece(cell: Cell, side: Side, type: PieceType): void {
+  state.grid[cell.row][cell.col] = createPiece(
+    side,
+    type,
+    cell.col,
+    cell.row,
+    `edit-${++editPieceSeq}`,
+  );
+  render();
+}
+
 function setupEditPanel(): void {
   const palettes: Record<Side, HTMLElement> = {
     red: editPaletteRed,
@@ -1006,7 +1120,9 @@ function setupEditPanel(): void {
       button.type = "button";
       button.className = `edit-piece edit-piece--${side}`;
       button.textContent = label;
-      button.title = `${SIDE_NAMES[side]}${label}`;
+      button.title = `${SIDE_NAMES[side]}${label}（可拖到棋盘）`;
+      button.dataset.side = side;
+      button.dataset.type = type;
       button.setAttribute("aria-pressed", "false");
       button.addEventListener("click", () => {
         edit.brush = { kind: "piece", side, type };
@@ -1030,6 +1146,11 @@ function setupEditPanel(): void {
     void resetToInitial();
   });
 
+  editFlipBtn.addEventListener("click", () => {
+    toggleBoardFlip();
+  });
+  editSwapBtn.addEventListener("click", swapSides);
+
   editLoadFenBtn.addEventListener("click", () => openFenDialog("import"));
   editFenInput.addEventListener("focus", () => editFenInput.select());
 
@@ -1045,6 +1166,105 @@ function setupEditPanel(): void {
 
   editCancelBtn.addEventListener("click", () => exitEditMode(false));
   editDoneBtn.addEventListener("click", () => exitEditMode(true));
+}
+
+// 右键菜单：在该交叉点放置任意红/黑棋子，或擦除
+function setupPieceMenu(): void {
+  const backdrop = document.createElement("div");
+  backdrop.className = "piece-menu-backdrop";
+  backdrop.hidden = true;
+  backdrop.addEventListener("click", closePieceMenu);
+  backdrop.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    closePieceMenu();
+  });
+  document.body.append(backdrop);
+  pieceMenuBackdropEl = backdrop;
+
+  const menu = document.createElement("div");
+  menu.className = "piece-menu";
+  menu.id = "piece-menu";
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", "在该点放置棋子或擦除");
+  menu.hidden = true;
+  menu.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  // 黑方在上、红方在下，与棋盘/棋盒顺序一致（翻转时由 CSS 反转）
+  for (const side of ["black", "red"] as const) {
+    const row = document.createElement("div");
+    row.className = `piece-menu__row piece-menu__row--${side}`;
+    for (const type of EDIT_TYPES) {
+      const { label } = createPiece(side, type, 0, 0, "menu");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `edit-piece edit-piece--${side}`;
+      button.textContent = label;
+      button.title = `${SIDE_NAMES[side]}${label}`;
+      button.addEventListener("click", () => {
+        if (!pieceMenuCell) return;
+        placeEditPiece(pieceMenuCell, side, type);
+        closePieceMenu();
+      });
+      row.append(button);
+    }
+    menu.append(row);
+  }
+
+  const erase = document.createElement("button");
+  erase.type = "button";
+  erase.className = "piece-menu__erase";
+  erase.textContent = "擦除该点";
+  erase.addEventListener("click", () => {
+    if (!pieceMenuCell) return;
+    state.grid[pieceMenuCell.row][pieceMenuCell.col] = null;
+    closePieceMenu();
+    render();
+  });
+  menu.append(erase);
+
+  document.body.append(menu);
+  pieceMenuEl = menu;
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !pieceMenuEl || pieceMenuEl.hidden) return;
+    event.preventDefault();
+    closePieceMenu();
+  });
+  window.addEventListener("resize", closePieceMenu);
+  window.addEventListener("scroll", closePieceMenu, true);
+}
+
+// 在鼠标位置打开菜单，并限制在视口内
+function openPieceMenu(cell: Cell, clientX: number, clientY: number): void {
+  if (!pieceMenuEl || !pieceMenuBackdropEl) return;
+  pieceMenuCell = cell;
+  pieceMenuEl.classList.toggle("is-flipped", boardFlipped);
+  pieceMenuBackdropEl.hidden = false;
+  pieceMenuEl.hidden = false;
+
+  const rect = pieceMenuEl.getBoundingClientRect();
+  const margin = 8;
+  const x = Math.max(
+    margin,
+    Math.min(clientX, window.innerWidth - rect.width - margin),
+  );
+  const y = Math.max(
+    margin,
+    Math.min(clientY, window.innerHeight - rect.height - margin),
+  );
+  pieceMenuEl.style.left = `${x}px`;
+  pieceMenuEl.style.top = `${y}px`;
+  pieceMenuEl.querySelector<HTMLElement>("button")?.focus();
+}
+
+function closePieceMenu(): void {
+  pieceMenuCell = null;
+  if (pieceMenuEl) pieceMenuEl.hidden = true;
+  if (pieceMenuBackdropEl) pieceMenuBackdropEl.hidden = true;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && pieceMenuEl?.contains(active)) {
+    active.blur();
+  }
 }
 
 // 进入编辑模式：记录快照，清除行棋相关状态
@@ -1079,16 +1299,51 @@ function startEdit(): void {
 
   gameEl.classList.add("is-editing");
   editPanel.hidden = false;
+  updateEditLayout();
   render();
+}
+
+// 页面够宽时把编辑面板放到棋盘左侧，太窄（页面瘦长）时仍放在下方
+function updateEditLayout(): void {
+  // 窄屏下主区域已改为上下堆叠，编辑面板保持在棋盘下方
+  const stacked = getComputedStyle(gameMainEl).flexDirection === "column";
+  if (!edit.active || stacked) {
+    gameEl.classList.remove("is-edit-left");
+    return;
+  }
+
+  const gameStyle = getComputedStyle(gameEl);
+  const editWidth = parseFloat(gameStyle.getPropertyValue("--edit-w")) || 268;
+  const movesWidth = parseFloat(gameStyle.getPropertyValue("--moves-w")) || 232;
+  const horizontalPadding =
+    parseFloat(gameStyle.paddingLeft) + parseFloat(gameStyle.paddingRight);
+  const mainGap = parseFloat(getComputedStyle(gameMainEl).columnGap) || 0;
+  const columnGap = parseFloat(getComputedStyle(boardColEl).columnGap) || 0;
+
+  // 左侧编辑栏 + 棋盘 + 棋谱面板 + 各列间距 + 页面左右内边距
+  const needed =
+    editWidth +
+    columnGap +
+    boardEl.getBoundingClientRect().width +
+    mainGap +
+    movesWidth +
+    horizontalPadding;
+
+  gameEl.classList.toggle(
+    "is-edit-left",
+    needed <= document.documentElement.clientWidth,
+  );
 }
 
 // 仅关闭编辑界面，不处理局面（供直接覆盖局面的场景使用）
 function deactivateEdit(): void {
   if (!edit.active) return;
+  closePieceMenu();
   edit.active = false;
   edit.snapshot = null;
   editPanel.hidden = true;
   gameEl.classList.remove("is-editing");
+  gameEl.classList.remove("is-edit-left");
 }
 
 // 结束编辑：save=true 保留摆好的局面并清空棋谱，否则恢复到编辑前
@@ -1165,6 +1420,36 @@ async function resetToInitial(): Promise<void> {
   }
 
   state.grid = createGrid(createInitialPosition());
+  render();
+}
+
+// 交换：红黑双方互换——棋子换成对方同兵种，同时以棋盘中心旋转 180°，
+// 让双方仍各自位于自己的半场/九宫，避免产生非标局面。
+function swapSides(): void {
+  if (!edit.active) return;
+  clearHintTimer();
+
+  const next: Grid = state.grid.map((row) => row.map(() => null));
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = state.grid[row][col];
+      if (!piece) continue;
+      const targetRow = ROWS - 1 - row;
+      const targetCol = COLS - 1 - col;
+      next[targetRow][targetCol] = createPiece(
+        otherSide(piece.side),
+        piece.type,
+        targetCol,
+        targetRow,
+        piece.id,
+      );
+    }
+  }
+
+  state.grid = next;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
   render();
 }
 
@@ -1287,6 +1572,12 @@ function undoMove(): void {
 }
 
 function handleBoardClick(event: MouseEvent): void {
+  // 拖曳结束后的合成 click 不作为落子/放置处理
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    return;
+  }
+
   const cell = cellFromEvent(event);
 
   if (edit.active) {
@@ -1324,6 +1615,9 @@ function handleBoardClick(event: MouseEvent): void {
 }
 
 function handleBoardMove(event: MouseEvent): void {
+  // 拖曳中不更新悬停光标与提示
+  if (dragState?.active) return;
+
   if (edit.active) {
     boardEl.style.cursor = "crosshair";
     return;
@@ -1352,20 +1646,256 @@ function handleBoardLeave(): void {
   if (state.hint && !state.hint.pinned) clearHint();
 }
 
+// ---------- 拖曳 ----------
+
+// 棋盘上的棋子：编辑时可拖任意子，对局中只能拖行棋方的子
+function handleBoardPointerDown(event: PointerEvent): void {
+  if (event.button !== 0 || dragState) return;
+
+  const cell = cellFromEvent(event);
+  if (!cell) return;
+  const piece = state.grid[cell.row][cell.col];
+  if (!piece) return;
+
+  if (!edit.active) {
+    if (isGameOver() || piece.side !== state.turn) return;
+  }
+
+  const pieceEl = piecesEl.querySelector<HTMLElement>(
+    `[data-piece-id="${piece.id}"]`,
+  );
+  startPendingDrag(
+    event,
+    {
+      kind: "piece",
+      pieceId: piece.id,
+      from: cell,
+      side: piece.side,
+      type: piece.type,
+      label: piece.label,
+    },
+    pieceEl,
+  );
+}
+
+// 棋盒里的棋子：拖到棋盘上放置
+function handlePalettePointerDown(event: PointerEvent): void {
+  if (!edit.active || event.button !== 0 || dragState) return;
+
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const button = target.closest<HTMLElement>(".edit-piece");
+  if (!button) return;
+
+  const { side, type } = button.dataset;
+  if (side !== "red" && side !== "black") return;
+  if (!type) return;
+
+  startPendingDrag(
+    event,
+    { kind: "palette", side, type: type as PieceType, label: button.textContent ?? "" },
+    button,
+  );
+}
+
+function startPendingDrag(
+  event: PointerEvent,
+  source: DragSource,
+  sourceEl: HTMLElement | null,
+): void {
+  dragState = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    source,
+    sourceEl,
+    sourceSize: sourceEl?.getBoundingClientRect().width ?? 0,
+    active: false,
+    ghost: null,
+  };
+}
+
+function handlePointerMove(event: PointerEvent): void {
+  const drag = dragState;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+
+  if (!drag.active) {
+    const distance = Math.hypot(
+      event.clientX - drag.startX,
+      event.clientY - drag.startY,
+    );
+    if (distance < DRAG_THRESHOLD) return;
+    beginDrag(drag, event);
+  }
+
+  moveGhost(drag, event.clientX, event.clientY);
+  updateDropIndicator(cellFromEvent(event));
+}
+
+function beginDrag(drag: DragState, event: PointerEvent): void {
+  drag.active = true;
+  clearHintTimer();
+
+  // 对局中拖动自己的子：先选中，显示可走点位
+  if (drag.source.kind === "piece" && !edit.active) {
+    selectPiece(drag.source.from);
+  }
+
+  // 重新查询元素（上面可能刚重绘过棋子）
+  const sourceEl =
+    drag.source.kind === "piece"
+      ? piecesEl.querySelector<HTMLElement>(
+          `[data-piece-id="${drag.source.pieceId}"]`,
+        )
+      : drag.sourceEl;
+  drag.sourceEl = sourceEl;
+  sourceEl?.classList.add("is-drag-source");
+
+  const size =
+    sourceEl?.getBoundingClientRect().width || drag.sourceSize || 48;
+  const scale =
+    parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--piece-font-scale",
+      ),
+    ) || 0.58;
+
+  const ghost = document.createElement("div");
+  ghost.className = `piece piece--${drag.source.side} drag-ghost`;
+  ghost.textContent = drag.source.label;
+  ghost.style.width = `${size}px`;
+  ghost.style.height = `${size}px`;
+  ghost.style.fontSize = `${size * scale}px`;
+  document.body.append(ghost);
+  drag.ghost = ghost;
+  gameEl.classList.add("is-dragging");
+  boardEl.style.cursor = "grabbing";
+
+  moveGhost(drag, event.clientX, event.clientY);
+}
+
+function moveGhost(drag: DragState, x: number, y: number): void {
+  if (!drag.ghost) return;
+  drag.ghost.style.left = `${x}px`;
+  drag.ghost.style.top = `${y}px`;
+}
+
+// 目标交叉点的落点框：对局中区分合法/送将/无效
+function updateDropIndicator(cell: Cell | null): void {
+  dropEl.replaceChildren();
+  const drag = dragState;
+  if (!drag || !drag.active || !cell) return;
+
+  const el = document.createElement("div");
+  el.className = "drop-cell";
+  if (!edit.active) {
+    const move = state.moves.find(
+      (candidate) => candidate.col === cell.col && candidate.row === cell.row,
+    );
+    if (!move) el.classList.add("drop-cell--muted");
+    else if (!move.legal) el.classList.add("drop-cell--forbidden");
+  }
+  el.style.left = `${displayX(cell.col)}%`;
+  el.style.top = `${displayY(cell.row)}%`;
+  dropEl.append(el);
+}
+
+function handlePointerEnd(event: PointerEvent): void {
+  const drag = dragState;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  dragState = null;
+
+  if (!drag.active) return; // 只是单击，交给 click 处理
+
+  const cell = cellFromEvent(event);
+  const cancelled = event.type === "pointercancel";
+
+  drag.ghost?.remove();
+  dropEl.replaceChildren();
+  gameEl.classList.remove("is-dragging");
+  boardEl.style.cursor = edit.active ? "crosshair" : "default";
+  if (drag.source.kind === "piece") {
+    piecesEl
+      .querySelector<HTMLElement>(`[data-piece-id="${drag.source.pieceId}"]`)
+      ?.classList.remove("is-drag-source");
+  } else {
+    drag.sourceEl?.classList.remove("is-drag-source");
+  }
+
+  // 忽略拖曳后补发的 click
+  suppressNextClick = true;
+  window.setTimeout(() => {
+    suppressNextClick = false;
+  }, 300);
+
+  if (cancelled) return;
+
+  if (edit.active) {
+    finishEditDrop(drag, cell);
+    return;
+  }
+
+  if (drag.source.kind !== "piece" || !cell) return;
+  const move = state.moves.find(
+    (candidate) => candidate.col === cell.col && candidate.row === cell.row,
+  );
+  if (!move) return;
+  if (move.legal) {
+    makeMove(drag.source.from, cell);
+  } else {
+    // 与点击送将点位一致：仅提示并震动，不执行
+    showHint(move, true);
+  }
+}
+
+// 编辑模式下放置/移动棋子（拖动即覆盖目标点）
+function finishEditDrop(
+  drag: DragState,
+  cell: Cell | null,
+): void {
+  if (!cell) return;
+
+  if (drag.source.kind === "palette") {
+    placeEditPiece(cell, drag.source.side, drag.source.type);
+    return;
+  }
+
+  if (isSameCell(drag.source.from, cell)) return;
+  const piece = state.grid[drag.source.from.row][drag.source.from.col];
+  if (!piece) return;
+  state.grid[drag.source.from.row][drag.source.from.col] = null;
+  piece.col = cell.col;
+  piece.row = cell.row;
+  state.grid[cell.row][cell.col] = piece;
+  render();
+}
+
 setupEditPanel();
+setupPieceMenu();
 setupBoard();
 setupNotationStyles();
 render();
 syncNotationButtons();
 
+window.addEventListener("resize", updateEditLayout);
+
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
 boardEl.addEventListener("mouseleave", handleBoardLeave);
+boardEl.addEventListener("pointerdown", handleBoardPointerDown);
+editPalettesEl.addEventListener("pointerdown", handlePalettePointerDown);
+document.addEventListener("pointermove", handlePointerMove);
+document.addEventListener("pointerup", handlePointerEnd);
+document.addEventListener("pointercancel", handlePointerEnd);
 boardEl.addEventListener("contextmenu", (event) => {
   if (!edit.active) return;
   event.preventDefault();
   const cell = cellFromEvent(event);
-  if (cell) editCell(cell, true);
+  if (!cell) {
+    closePieceMenu();
+    return;
+  }
+  openPieceMenu(cell, event.clientX, event.clientY);
 });
 undoButton.addEventListener("click", undoMove);
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
@@ -1395,6 +1925,7 @@ setupMenuBar({
   newGame: openNewGameDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
+  flipBoard: toggleBoardFlip,
 });
 
 if (import.meta.env.DEV) {
@@ -1408,6 +1939,7 @@ if (import.meta.env.DEV) {
       undoMove,
       startEdit,
       exitEditMode,
+      toggleBoardFlip,
     },
   });
 }
