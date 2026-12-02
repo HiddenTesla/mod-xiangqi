@@ -329,27 +329,57 @@ function createMoveEl(
   return el;
 }
 
-// 棋谱：红、黑各一列，每行一个完整回合
+// 该回合红方没有着法（黑方先行）时的占位符
+function createGapEl(): HTMLElement {
+  const el = document.createElement("span");
+  el.className = "moves__san moves__gap";
+  el.textContent = "…";
+  el.title = "本回合红方未走子";
+  return el;
+}
+
+// 棋谱：红、黑各一列，每行一个回合。
+// 黑方先行时首回合左列留空，黑方着法仍在右列。
 function renderMoves(): void {
-  const rows: HTMLElement[] = [];
   const history = state.history;
   const moves = formatHistory(history, state.grid);
 
-  for (let i = 0; i < history.length; i += 2) {
+  // 按行棋方落位：红方开新回合，黑方补到当前回合的右列
+  const rounds: { red?: number; black?: number }[] = [];
+  for (let i = 0; i < history.length; i += 1) {
+    const last = rounds[rounds.length - 1];
+    if (history[i].side === "red") {
+      rounds.push({ red: i });
+    } else if (last && last.black === undefined) {
+      last.black = i;
+    } else {
+      rounds.push({ black: i });
+    }
+  }
+
+  const pick = (index: number | undefined): FormattedMove | undefined =>
+    index === undefined ? undefined : moves[index];
+
+  const rows: HTMLElement[] = rounds.map((round, rowIndex) => {
     const row = document.createElement("li");
     row.className = "moves__row";
 
     const no = document.createElement("span");
     no.className = "moves__no";
-    no.textContent = `${i / 2 + 1}.`;
+    no.textContent = `${rowIndex + 1}.`;
     row.append(no);
 
-    row.append(createMoveEl(moves[i], "red", i === history.length - 1));
+    const lastIndex = history.length - 1;
     row.append(
-      createMoveEl(moves[i + 1], "black", i + 1 === history.length - 1),
+      round.red === undefined
+        ? createGapEl()
+        : createMoveEl(pick(round.red), "red", round.red === lastIndex),
     );
-    rows.push(row);
-  }
+    row.append(
+      createMoveEl(pick(round.black), "black", round.black === lastIndex),
+    );
+    return row;
+  });
 
   if (rows.length === 0) {
     const empty = document.createElement("li");

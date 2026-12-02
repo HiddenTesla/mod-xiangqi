@@ -847,6 +847,10 @@ body {
   color: #cbd3db;
 }
 
+.moves__gap {
+  color: #5f676f;
+}
+
 .moves__san.is-latest {
   font-weight: 700;
 }
