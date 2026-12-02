@@ -60,9 +60,10 @@ body {
 
 .game__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 10px 14px;
   width: var(--board-w);
 }
 
@@ -652,6 +653,21 @@ body {
 .game__status[data-state="edit"]::before {
   background: #e0b163;
   box-shadow: 0 0 10px rgba(224, 177, 99, 0.6);
+}
+
+/* 终局说明（将死 / 困毙 / 判和）：在状态栏下方另起一行 */
+.game__result {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: #9aa3ad;
+}
+
+.game__result[hidden] {
+  display: none;
 }
 
 /* ---------- 编辑棋局面板 ---------- */
@@ -1261,20 +1277,6 @@ body {
   font-size: 14px;
   line-height: 1.6;
   color: #d7cfbd;
-}
-
-.result__text {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: #f3d9a4;
-}
-
-.result__detail {
-  margin: 0;
-  font-size: 13px;
-  color: #9aa3ad;
 }
 
 .font-options {

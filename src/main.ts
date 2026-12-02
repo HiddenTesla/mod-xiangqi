@@ -129,9 +129,7 @@ const movesEl = requireElement<HTMLElement>("#moves");
 const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
 const movesStyleButtons: HTMLButtonElement[] = [];
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
-const resultDialog = requireElement<HTMLDialogElement>("#result-dialog");
-const resultTextEl = requireElement<HTMLElement>("#result-text");
-const resultDetailEl = requireElement<HTMLElement>("#result-detail");
+const resultDetailEl = requireElement<HTMLElement>("#game-result");
 
 const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
 const fenTitleEl = requireElement<HTMLElement>("#fen-title");
@@ -186,8 +184,8 @@ const END_REASONS: Record<EndReason, string> = {
 
 const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   capture: (loser) => `${SIDE_NAMES[loser]}的将/帥被擒`,
-  checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无路可解`,
-  stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动（困毙）`,
+  checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无子可解`,
+  stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动，判负（困毙）`,
   draw: () => "黑方无子可动（欠行），按自定义规则判和",
 };
 
@@ -518,12 +516,27 @@ function isGameOver(): boolean {
   return state.winner !== null || state.endReason === "draw";
 }
 
+// 终局说明：将杀、困毙、欠行判和等，直接展示在状态栏下方
+function getResultDetail(): string | null {
+  const { winner, endReason } = state;
+  if (!endReason) return null;
+  const loser: Side = winner ? otherSide(winner) : state.turn;
+  return END_DETAILS[endReason](loser);
+}
+
+function syncResult(): void {
+  const detail = edit.active ? null : getResultDetail();
+  resultDetailEl.hidden = detail === null;
+  resultDetailEl.textContent = detail ?? "";
+}
+
 function render(): void {
   renderPieces();
   renderMarkers();
   renderAttackers();
   renderMoves();
   updateStatus();
+  syncResult();
   updateControls();
   syncRulesPanel();
   syncSideLabels();
@@ -712,26 +725,13 @@ function evaluatePosition(): void {
   if (result.status === "draw") {
     state.winner = null;
     state.endReason = "draw";
-    showResultDialog();
     return;
   }
 
   if (result.winner) {
     state.winner = result.winner;
     state.endReason = result.status;
-    showResultDialog();
   }
-}
-
-function showResultDialog(): void {
-  const { winner, endReason } = state;
-  if (!endReason) return;
-
-  const loser: Side = winner ? otherSide(winner) : state.turn;
-  resultTextEl.textContent = winner ? `${SIDE_NAMES[winner]}胜` : "和棋";
-  resultDetailEl.textContent = END_DETAILS[endReason](loser);
-  resultDialog.returnValue = "";
-  resultDialog.showModal();
 }
 
 function resetGame(rules: GameRules = state.rules): void {
@@ -1544,8 +1544,6 @@ function undoMove(): void {
   const record = state.history.pop();
   if (!record) return;
 
-  if (resultDialog.open) resultDialog.close("undo");
-
   const piece = state.grid[record.to.row][record.to.col];
   if (piece) {
     state.grid[record.to.row][record.to.col] = record.captured;
@@ -1899,10 +1897,6 @@ boardEl.addEventListener("contextmenu", (event) => {
 });
 undoButton.addEventListener("click", undoMove);
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
-
-resultDialog.addEventListener("close", () => {
-  if (resultDialog.returnValue === "restart") resetGame();
-});
 
 newGameDialog.addEventListener("close", () => {
   if (newGameDialog.returnValue !== "start") return;

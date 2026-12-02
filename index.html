@@ -300,6 +300,7 @@
               >
                 悔棋
               </button>
+              <p class="game__result" id="game-result" role="status" hidden></p>
             </div>
           </div>
           <section class="moves" aria-label="棋谱">
@@ -332,20 +333,6 @@
           <button type="submit" class="button" value="cancel">取消</button>
           <button type="submit" class="button button--primary" value="apply">
             确定
-          </button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog class="dialog" id="result-dialog" aria-labelledby="result-title">
-      <form class="dialog__form" method="dialog">
-        <h2 class="dialog__title" id="result-title">对局结束</h2>
-        <p class="result__text" id="result-text"></p>
-        <p class="result__detail" id="result-detail"></p>
-        <div class="dialog__actions">
-          <button type="submit" class="button" value="close">关闭</button>
-          <button type="submit" class="button button--primary" value="restart">
-            再来一局
           </button>
         </div>
       </form>
