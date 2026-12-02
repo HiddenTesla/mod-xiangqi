@@ -180,6 +180,7 @@ const END_REASONS: Record<EndReason, string> = {
   checkmate: "将死",
   stalemate: "困毙",
   draw: "黑方欠行",
+  insufficient: "子力不足",
 };
 
 const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
@@ -187,6 +188,7 @@ const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   checkmate: (loser) => `${SIDE_NAMES[loser]}被将死，无子可解`,
   stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动，判负（困毙）`,
   draw: () => "黑方无子可动（欠行），按自定义规则判和",
+  insufficient: () => "双方子力不足，无法将杀或困毙，判和",
 };
 
 // 悬浮在送将点位上多久后显示攻击者
@@ -497,8 +499,8 @@ function updateStatus(): void {
     return;
   }
 
-  if (state.endReason === "draw") {
-    statusEl.textContent = `和棋 · ${END_REASONS.draw}`;
+  if (state.endReason === "draw" || state.endReason === "insufficient") {
+    statusEl.textContent = `和棋 · ${END_REASONS[state.endReason]}`;
     statusEl.dataset.turn = "draw";
     statusEl.dataset.state = "over";
     return;
@@ -513,7 +515,7 @@ function updateStatus(): void {
 
 // 对局是否已结束（分出胜负或和棋）
 function isGameOver(): boolean {
-  return state.winner !== null || state.endReason === "draw";
+  return state.endReason !== null;
 }
 
 // 终局说明：将杀、困毙、欠行判和等，直接展示在状态栏下方
@@ -724,14 +726,20 @@ function evaluatePosition(): void {
 
   if (result.status === "draw") {
     state.winner = null;
-    state.endReason = "draw";
+    state.endReason =
+      result.reason === "insufficient" ? "insufficient" : "draw";
     return;
   }
 
   if (result.winner) {
     state.winner = result.winner;
     state.endReason = result.status;
+    return;
   }
+
+  // 局面仍可继续：清除可能残留的终局标记（供重新判定时使用）
+  state.winner = null;
+  state.endReason = null;
 }
 
 function resetGame(rules: GameRules = state.rules): void {

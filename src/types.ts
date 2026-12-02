@@ -56,13 +56,21 @@ export interface GameRules {
   blackFacingAllowed: boolean;
 }
 
-// 前两种表示对局继续，draw 为和棋，后两种表示一方判负
+// 和棋原因：欠行判和 / 双方子力不足
+export type DrawReason = "stalemate" | "insufficient";
+
+// 前两种表示对局继续，draw 为和棋（reason 说明和棋原因），后两种表示一方判负
 export type GameStatus =
   | { status: "playing" | "check"; winner: null; loser: null }
-  | { status: "draw"; winner: null; loser: null }
+  | { status: "draw"; winner: null; loser: null; reason: DrawReason }
   | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
 
-export type EndReason = "capture" | "checkmate" | "stalemate" | "draw";
+export type EndReason =
+  | "capture"
+  | "checkmate"
+  | "stalemate"
+  | "draw"
+  | "insufficient";
 
 // 一步棋的记录，供棋谱显示与悔棋使用。
 // 记谱文本不在这里存，由 formatHistory() 回放局面后按所选记谱方式渲染。

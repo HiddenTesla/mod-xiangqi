@@ -398,6 +398,31 @@ export function hasAnyLegalMove(
   return false;
 }
 
+// 子力不足：双方均无车/马/炮；兵/卒若有，也只能停在对方底线（底兵）。
+// 此局面下双方理论上已无法将杀或困毙，应判和。仅在双方都有将/帥时生效。
+export function hasInsufficientMaterial(grid: Grid): boolean {
+  const hasGeneral: Record<Side, boolean> = { red: false, black: false };
+  for (const row of grid) {
+    for (const piece of row) {
+      if (!piece) continue;
+      if (
+        piece.type === "chariot" ||
+        piece.type === "horse" ||
+        piece.type === "cannon"
+      ) {
+        return false;
+      }
+      // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
+      if (piece.type === "soldier") {
+        const baseline = piece.side === "red" ? 0 : ROWS - 1;
+        if (piece.row !== baseline) return false;
+      }
+      if (piece.type === "general") hasGeneral[piece.side] = true;
+    }
+  }
+  return hasGeneral.red && hasGeneral.black;
+}
+
 // 对局状态：playing / check / checkmate（将死判负）/ stalemate（困毙判负）/ draw（和棋）
 export function getGameStatus(
   grid: Grid,
@@ -407,12 +432,21 @@ export function getGameStatus(
   const check = isInCheck(grid, side, rules);
 
   if (hasAnyLegalMove(grid, side, rules)) {
+    // 双方均无进攻子力时已无法将杀或困毙，直接判和
+    if (hasInsufficientMaterial(grid)) {
+      return {
+        status: "draw",
+        winner: null,
+        loser: null,
+        reason: "insufficient",
+      };
+    }
     return { status: check ? "check" : "playing", winner: null, loser: null };
   }
 
   // 自定义规则：黑方欠行时不判负，而是和棋
   if (!check && side === "black" && rules.blackStalemateDraw) {
-    return { status: "draw", winner: null, loser: null };
+    return { status: "draw", winner: null, loser: null, reason: "stalemate" };
   }
 
   // 无子可动即判负：被将军是将死，未被将军是困毙（标准规则下象棋无和棋）
