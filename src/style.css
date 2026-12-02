@@ -294,6 +294,8 @@ body {
   filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
   user-select: none;
   -webkit-user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .board__layer {
@@ -385,6 +387,31 @@ body {
 
 .board__layer--fx {
   pointer-events: none;
+}
+
+/* 拖曳落点框 */
+.board__layer--drop {
+  pointer-events: none;
+}
+
+.drop-cell {
+  position: absolute;
+  width: var(--cell);
+  height: var(--cell);
+  transform: translate(-50%, -50%);
+  border-radius: 12px;
+  border: max(1px, calc(var(--cell) * 0.03)) dashed rgba(224, 177, 99, 0.9);
+  background: rgba(224, 177, 99, 0.1);
+}
+
+.drop-cell--forbidden {
+  border-color: rgba(214, 96, 42, 0.95);
+  background: rgba(214, 96, 42, 0.12);
+}
+
+.drop-cell--muted {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: transparent;
 }
 
 .attacker-ring {
@@ -556,6 +583,23 @@ body {
     opacity: 1;
     transform: scale(1.04);
   }
+}
+
+/* 拖曳中的棋子浮层 */
+.drag-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.92;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+}
+
+/* 被拖起的棋子/棋盒按钮变淡 */
+.piece.is-drag-source,
+.edit-piece.is-drag-source {
+  opacity: 0.3;
 }
 
 /* ---------- 状态栏 ---------- */
@@ -860,6 +904,7 @@ body {
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
+  touch-action: none;
   background: radial-gradient(
     circle at 34% 28%,
     #fdf7e8 0%,
