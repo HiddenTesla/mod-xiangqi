@@ -416,64 +416,86 @@ export function isStandardElephantPoint(
 // 子力不足：双方理论上无法将杀或困毙的几种典型局面，应判和。
 // 仅在双方都有将/帥时生效。已覆盖：
 // 1) 双方均无车/马/炮；兵/卒若有，也只能停在对方底线（底兵）；
-// 2) 一方仅剩单将，另一方只剩一炮（无仕、无车马兵；相不计数量，
-//    但若存在必须位于标准象位，否则可形成炮架将杀）。
+// 2) 一方无车马兵仕、仅有一炮，另一方仅剩单将；
+// 3) 同 2，但另一方除将外只有若干底兵。
+// （炮方的相若存在必须位于标准象位，否则可形成炮架将杀；相的数量不计。）
 export function hasInsufficientMaterial(grid: Grid): boolean {
-  const pieces: Piece[] = [];
-  const generalCount: Record<Side, number> = { red: 0, black: 0 };
+  const bySide: Record<Side, Piece[]> = { red: [], black: [] };
   for (const row of grid) {
     for (const piece of row) {
-      if (!piece) continue;
-      pieces.push(piece);
-      if (piece.type === "general") generalCount[piece.side] += 1;
+      if (piece) bySide[piece.side].push(piece);
     }
   }
 
-  // 双方都必须有将/帥
-  if (generalCount.red === 0 || generalCount.black === 0) return false;
+  const countGenerals = (side: Side): number =>
+    bySide[side].filter((piece) => piece.type === "general").length;
 
-  // 情况 2：一方仅剩单将，另一方只剩一炮（仕可作炮架，故无仕）
-  const cannons = pieces.filter((piece) => piece.type === "cannon");
-  const extraPieces = pieces.filter(
-    (piece) =>
-      piece.type !== "general" &&
-      piece.type !== "cannon" &&
-      piece.type !== "elephant",
-  );
-  if (cannons.length === 1 && extraPieces.length === 0) {
-    const misplacedElephant = pieces.some(
+  // 双方都必须有将/帥
+  if (countGenerals("red") === 0 || countGenerals("black") === 0) return false;
+
+  // 单炮方：无车马兵仕，恰好一门炮；相须在标准象位
+  const isCannonSide = (pieces: Piece[]): boolean => {
+    if (pieces.filter((piece) => piece.type === "cannon").length !== 1) {
+      return false;
+    }
+    const hasOther = pieces.some(
+      (piece) =>
+        piece.type !== "general" &&
+        piece.type !== "cannon" &&
+        piece.type !== "elephant",
+    );
+    if (hasOther) return false;
+    return !pieces.some(
       (piece) =>
         piece.type === "elephant" &&
         !isStandardElephantPoint(piece.side, piece.row, piece.col),
     );
-    if (!misplacedElephant) {
-      for (const side of ["red", "black"] as const) {
-        const other = otherSide(side);
-        if (
-          generalCount[side] === 1 &&
-          generalCount[other] === 1 &&
-          pieces.filter((piece) => piece.side === side).length === 1 &&
-          cannons[0].side === other
-        ) {
-          return true;
-        }
+  };
+
+  // 另一方：只剩将/帥，可有若干底兵（不能有别子）
+  const isLoneGeneralWithBottomSoldiers = (
+    pieces: Piece[],
+    side: Side,
+  ): boolean => {
+    const baseline = side === "red" ? 0 : ROWS - 1;
+    if (
+      pieces.some((piece) => piece.type !== "general" && piece.type !== "soldier")
+    ) {
+      return false;
+    }
+    return !pieces.some(
+      (piece) => piece.type === "soldier" && piece.row !== baseline,
+    );
+  };
+
+  // 情况 2 / 3：单炮对单将（可含底兵）
+  if (countGenerals("red") === 1 && countGenerals("black") === 1) {
+    for (const side of ["red", "black"] as const) {
+      const other = otherSide(side);
+      if (
+        isCannonSide(bySide[side]) &&
+        isLoneGeneralWithBottomSoldiers(bySide[other], other)
+      ) {
+        return true;
       }
     }
   }
 
   // 情况 1：双方均无车/马/炮；兵/卒只能是底兵
-  for (const piece of pieces) {
-    if (
-      piece.type === "chariot" ||
-      piece.type === "horse" ||
-      piece.type === "cannon"
-    ) {
-      return false;
-    }
-    // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
-    if (piece.type === "soldier") {
-      const baseline = piece.side === "red" ? 0 : ROWS - 1;
-      if (piece.row !== baseline) return false;
+  for (const side of ["red", "black"] as const) {
+    for (const piece of bySide[side]) {
+      if (
+        piece.type === "chariot" ||
+        piece.type === "horse" ||
+        piece.type === "cannon"
+      ) {
+        return false;
+      }
+      // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
+      if (piece.type === "soldier") {
+        const baseline = piece.side === "red" ? 0 : ROWS - 1;
+        if (piece.row !== baseline) return false;
+      }
     }
   }
   return true;
