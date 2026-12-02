@@ -228,6 +228,11 @@ let dragState: DragState | null = null;
 // 拖曳结束后浏览器可能补发一次 click，需要忽略
 let suppressNextClick = false;
 
+// 编辑时右键弹出的「放置/擦除」菜单
+let pieceMenuEl: HTMLElement | null = null;
+let pieceMenuBackdropEl: HTMLElement | null = null;
+let pieceMenuCell: Cell | null = null;
+
 // 棋盘坐标转容器内的百分比位置。
 function toPercentX(col: number): number {
   return ((PAD + col * CELL) / BOARD_WIDTH) * 100;
@@ -480,7 +485,7 @@ function setNotationStyle(style: NotationStyle): void {
 
 function updateStatus(): void {
   if (edit.active) {
-    statusEl.textContent = "编辑局面 · 左键放置/拖动，右键擦除";
+    statusEl.textContent = "编辑局面 · 左键放置/拖动，右键菜单";
     statusEl.dataset.turn = state.turn;
     statusEl.dataset.state = "edit";
     return;
@@ -565,6 +570,7 @@ function syncEditPalettes(): void {
 // 翻转棋盘视角：棋子与棋盘显示上下镜像，对局状态不变
 function toggleBoardFlip(): boolean {
   boardFlipped = !boardFlipped;
+  closePieceMenu();
   // 编辑器按钮与「显示 → 翻转棋盘」共用同一状态
   boardFlipMenuItem.setAttribute("aria-checked", String(boardFlipped));
   render();
@@ -1089,6 +1095,18 @@ function editCell(cell: Cell, forceErase = false): void {
   render();
 }
 
+// 在交叉点放置指定棋子（右键菜单 / 棋盒拖放共用），不做合法性校验
+function placeEditPiece(cell: Cell, side: Side, type: PieceType): void {
+  state.grid[cell.row][cell.col] = createPiece(
+    side,
+    type,
+    cell.col,
+    cell.row,
+    `edit-${++editPieceSeq}`,
+  );
+  render();
+}
+
 function setupEditPanel(): void {
   const palettes: Record<Side, HTMLElement> = {
     red: editPaletteRed,
@@ -1148,6 +1166,105 @@ function setupEditPanel(): void {
 
   editCancelBtn.addEventListener("click", () => exitEditMode(false));
   editDoneBtn.addEventListener("click", () => exitEditMode(true));
+}
+
+// 右键菜单：在该交叉点放置任意红/黑棋子，或擦除
+function setupPieceMenu(): void {
+  const backdrop = document.createElement("div");
+  backdrop.className = "piece-menu-backdrop";
+  backdrop.hidden = true;
+  backdrop.addEventListener("click", closePieceMenu);
+  backdrop.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    closePieceMenu();
+  });
+  document.body.append(backdrop);
+  pieceMenuBackdropEl = backdrop;
+
+  const menu = document.createElement("div");
+  menu.className = "piece-menu";
+  menu.id = "piece-menu";
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", "在该点放置棋子或擦除");
+  menu.hidden = true;
+  menu.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  // 黑方在上、红方在下，与棋盘/棋盒顺序一致（翻转时由 CSS 反转）
+  for (const side of ["black", "red"] as const) {
+    const row = document.createElement("div");
+    row.className = `piece-menu__row piece-menu__row--${side}`;
+    for (const type of EDIT_TYPES) {
+      const { label } = createPiece(side, type, 0, 0, "menu");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `edit-piece edit-piece--${side}`;
+      button.textContent = label;
+      button.title = `${SIDE_NAMES[side]}${label}`;
+      button.addEventListener("click", () => {
+        if (!pieceMenuCell) return;
+        placeEditPiece(pieceMenuCell, side, type);
+        closePieceMenu();
+      });
+      row.append(button);
+    }
+    menu.append(row);
+  }
+
+  const erase = document.createElement("button");
+  erase.type = "button";
+  erase.className = "piece-menu__erase";
+  erase.textContent = "擦除该点";
+  erase.addEventListener("click", () => {
+    if (!pieceMenuCell) return;
+    state.grid[pieceMenuCell.row][pieceMenuCell.col] = null;
+    closePieceMenu();
+    render();
+  });
+  menu.append(erase);
+
+  document.body.append(menu);
+  pieceMenuEl = menu;
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !pieceMenuEl || pieceMenuEl.hidden) return;
+    event.preventDefault();
+    closePieceMenu();
+  });
+  window.addEventListener("resize", closePieceMenu);
+  window.addEventListener("scroll", closePieceMenu, true);
+}
+
+// 在鼠标位置打开菜单，并限制在视口内
+function openPieceMenu(cell: Cell, clientX: number, clientY: number): void {
+  if (!pieceMenuEl || !pieceMenuBackdropEl) return;
+  pieceMenuCell = cell;
+  pieceMenuEl.classList.toggle("is-flipped", boardFlipped);
+  pieceMenuBackdropEl.hidden = false;
+  pieceMenuEl.hidden = false;
+
+  const rect = pieceMenuEl.getBoundingClientRect();
+  const margin = 8;
+  const x = Math.max(
+    margin,
+    Math.min(clientX, window.innerWidth - rect.width - margin),
+  );
+  const y = Math.max(
+    margin,
+    Math.min(clientY, window.innerHeight - rect.height - margin),
+  );
+  pieceMenuEl.style.left = `${x}px`;
+  pieceMenuEl.style.top = `${y}px`;
+  pieceMenuEl.querySelector<HTMLElement>("button")?.focus();
+}
+
+function closePieceMenu(): void {
+  pieceMenuCell = null;
+  if (pieceMenuEl) pieceMenuEl.hidden = true;
+  if (pieceMenuBackdropEl) pieceMenuBackdropEl.hidden = true;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && pieceMenuEl?.contains(active)) {
+    active.blur();
+  }
 }
 
 // 进入编辑模式：记录快照，清除行棋相关状态
@@ -1221,6 +1338,7 @@ function updateEditLayout(): void {
 // 仅关闭编辑界面，不处理局面（供直接覆盖局面的场景使用）
 function deactivateEdit(): void {
   if (!edit.active) return;
+  closePieceMenu();
   edit.active = false;
   edit.snapshot = null;
   editPanel.hidden = true;
@@ -1738,14 +1856,7 @@ function finishEditDrop(
   if (!cell) return;
 
   if (drag.source.kind === "palette") {
-    state.grid[cell.row][cell.col] = createPiece(
-      drag.source.side,
-      drag.source.type,
-      cell.col,
-      cell.row,
-      `edit-${++editPieceSeq}`,
-    );
-    render();
+    placeEditPiece(cell, drag.source.side, drag.source.type);
     return;
   }
 
@@ -1760,6 +1871,7 @@ function finishEditDrop(
 }
 
 setupEditPanel();
+setupPieceMenu();
 setupBoard();
 setupNotationStyles();
 render();
@@ -1779,7 +1891,11 @@ boardEl.addEventListener("contextmenu", (event) => {
   if (!edit.active) return;
   event.preventDefault();
   const cell = cellFromEvent(event);
-  if (cell) editCell(cell, true);
+  if (!cell) {
+    closePieceMenu();
+    return;
+  }
+  openPieceMenu(cell, event.clientX, event.clientY);
 });
 undoButton.addEventListener("click", undoMove);
 fenConfirmBtn.addEventListener("click", handleFenConfirm);

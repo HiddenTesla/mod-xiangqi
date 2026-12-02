@@ -989,6 +989,79 @@ body {
   margin-left: auto;
 }
 
+/* ---------- 编辑：右键「放置/擦除」菜单 ---------- */
+
+.piece-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+.piece-menu-backdrop[hidden] {
+  display: none;
+}
+
+.piece-menu {
+  position: fixed;
+  z-index: 96;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: #232a31;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+
+.piece-menu[hidden] {
+  display: none;
+}
+
+.piece-menu__row {
+  display: flex;
+  gap: 4px;
+}
+
+/* 与棋盘一致：标准视图黑方在上，翻转后红方在上 */
+.piece-menu__row--black {
+  order: 1;
+}
+
+.piece-menu__row--red {
+  order: 2;
+}
+
+.piece-menu.is-flipped .piece-menu__row--black {
+  order: 2;
+}
+
+.piece-menu.is-flipped .piece-menu__row--red {
+  order: 1;
+}
+
+.piece-menu .edit-piece:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+}
+
+.piece-menu__erase {
+  order: 3;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8e2d4;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.piece-menu__erase:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 /* ---------- 棋谱 ---------- */
 
 .moves {
