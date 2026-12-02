@@ -39,7 +39,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
   padding: 20px 16px 40px;
 }
 
@@ -230,6 +230,59 @@ body {
 }
 
 /* ---------- 棋盘 ---------- */
+
+.board-wrap {
+  position: relative;
+  width: var(--board-w);
+}
+
+/* 棋盘上下端的红黑标识，翻转视角时对调 */
+.board-side {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.board-side::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.board-side--top {
+  bottom: 100%;
+  margin-bottom: 2px;
+}
+
+.board-side--bottom {
+  top: 100%;
+  margin-top: 2px;
+}
+
+.board-side--red {
+  color: #e08a82;
+}
+
+.board-side--black {
+  color: #cbd3db;
+}
+
+.board-side--black::before {
+  background: #22262b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
 
 .board {
   --cell: calc(var(--board-w) / 9);
@@ -584,7 +637,7 @@ body {
   align-items: start;
 }
 
-.game.is-edit-left .board {
+.game.is-edit-left .board-wrap {
   grid-area: board;
 }
 

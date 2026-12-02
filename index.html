@@ -138,7 +138,21 @@
             <ul class="rules-panel__list" id="rules-list"></ul>
           </aside>
           <div class="game__board-col">
-            <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+            <div class="board-wrap">
+              <span
+                class="board-side board-side--top board-side--black"
+                id="board-side-top"
+              >
+                黑方
+              </span>
+              <div class="board" id="board" aria-label="中国象棋棋盘"></div>
+              <span
+                class="board-side board-side--bottom board-side--red"
+                id="board-side-bottom"
+              >
+                红方
+              </span>
+            </div>
             <div
               class="edit-panel"
               id="edit-panel"

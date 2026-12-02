@@ -92,6 +92,8 @@ interface EditState {
 }
 
 const boardEl = requireElement<HTMLElement>("#board");
+const boardSideTopEl = requireElement<HTMLElement>("#board-side-top");
+const boardSideBottomEl = requireElement<HTMLElement>("#board-side-bottom");
 const gameEl = requireElement<HTMLElement>(".game");
 const gameMainEl = requireElement<HTMLElement>(".game__main");
 const boardColEl = requireElement<HTMLElement>(".game__board-col");
@@ -485,6 +487,7 @@ function render(): void {
   updateStatus();
   updateControls();
   syncRulesPanel();
+  syncSideLabels();
   syncEditBrush();
   syncEditFlip();
   syncEditFen();
@@ -505,6 +508,18 @@ function syncRulesPanel(): void {
     return li;
   });
   rulesListEl.replaceChildren(...items);
+}
+
+// 棋盘上下两端的红黑标识：翻转视角时对调，避免靠将/帥位置猜测朝向
+function syncSideLabels(): void {
+  setSideLabel(boardSideTopEl, boardFlipped ? "red" : "black");
+  setSideLabel(boardSideBottomEl, boardFlipped ? "black" : "red");
+}
+
+function setSideLabel(el: HTMLElement, side: Side): void {
+  el.textContent = SIDE_NAMES[side];
+  el.classList.toggle("board-side--red", side === "red");
+  el.classList.toggle("board-side--black", side === "black");
 }
 
 // 翻转棋盘视角：棋子与棋盘显示上下镜像，对局状态不变
