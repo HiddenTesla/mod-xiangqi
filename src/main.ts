@@ -118,6 +118,11 @@ const editPaletteBlack = requireElement<HTMLElement>("#edit-palette-black");
 const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
 const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
 const editInitialBtn = requireElement<HTMLButtonElement>("#edit-initial");
+const editFlipBtn = requireElement<HTMLButtonElement>("#edit-flip");
+const editSwapBtn = requireElement<HTMLButtonElement>("#edit-swap");
+const boardFlipMenuItem = requireElement<HTMLElement>(
+  '[data-action="flip-board"]',
+);
 const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 const editLoadFenBtn = requireElement<HTMLButtonElement>("#edit-load-fen");
 const editWarningEl = requireElement<HTMLElement>("#edit-warning");
@@ -187,6 +192,8 @@ let piecesEl: HTMLElement;
 let fxEl: HTMLElement;
 let hintTimer = 0;
 let hintPendingKey: string | null = null;
+// 是否翻转棋盘视角（显示 → 翻转棋盘），仅影响显示与点击映射
+let boardFlipped = false;
 
 // 棋盘坐标转容器内的百分比位置。
 function toPercentX(col: number): number {
@@ -195,6 +202,17 @@ function toPercentX(col: number): number {
 
 function toPercentY(row: number): number {
   return ((PAD + row * CELL) / BOARD_HEIGHT) * 100;
+}
+
+// 显示用的百分比位置：翻转视角时绕棋盘中心镜像
+function displayX(col: number): number {
+  const x = toPercentX(col);
+  return boardFlipped ? 100 - x : x;
+}
+
+function displayY(row: number): number {
+  const y = toPercentY(row);
+  return boardFlipped ? 100 - y : y;
 }
 
 function isSameCell(a: Cell | null, b: Cell | null): boolean {
@@ -231,8 +249,8 @@ function createPieceEl(piece: Piece): HTMLElement {
   el.dataset.pieceId = piece.id;
   el.dataset.side = piece.side;
   el.dataset.type = piece.type;
-  el.style.left = `${toPercentX(piece.col)}%`;
-  el.style.top = `${toPercentY(piece.row)}%`;
+  el.style.left = `${displayX(piece.col)}%`;
+  el.style.top = `${displayY(piece.row)}%`;
   el.title = `${piece.sideName}方${piece.label}`;
 
   if (isSameCell(state.selected, piece)) {
@@ -258,8 +276,8 @@ function createPieceEl(piece: Piece): HTMLElement {
 function createMarkerEl(move: MoveHint): HTMLElement {
   const el = document.createElement("div");
   el.className = move.legal ? "marker" : "marker marker--forbidden";
-  el.style.left = `${toPercentX(move.col)}%`;
-  el.style.top = `${toPercentY(move.row)}%`;
+  el.style.left = `${displayX(move.col)}%`;
+  el.style.top = `${displayY(move.row)}%`;
   if (!move.legal) el.title = "此走法会导致自家被将军";
   return el;
 }
@@ -294,8 +312,8 @@ function renderAttackers(): void {
     el.className = hint.pinned
       ? "attacker-ring attacker-ring--pinned"
       : "attacker-ring";
-    el.style.left = `${toPercentX(attacker.col)}%`;
-    el.style.top = `${toPercentY(attacker.row)}%`;
+    el.style.left = `${displayX(attacker.col)}%`;
+    el.style.top = `${displayY(attacker.row)}%`;
     return el;
   });
   fxEl.replaceChildren(...els);
@@ -468,6 +486,7 @@ function render(): void {
   updateControls();
   syncRulesPanel();
   syncEditBrush();
+  syncEditFlip();
   syncEditFen();
   syncEditRules();
   syncEditIssues();
@@ -486,6 +505,15 @@ function syncRulesPanel(): void {
     return li;
   });
   rulesListEl.replaceChildren(...items);
+}
+
+// 翻转棋盘视角：棋子与棋盘显示上下镜像，对局状态不变
+function toggleBoardFlip(): boolean {
+  boardFlipped = !boardFlipped;
+  // 编辑器按钮与「显示 → 翻转棋盘」共用同一状态
+  boardFlipMenuItem.setAttribute("aria-checked", String(boardFlipped));
+  render();
+  return boardFlipped;
 }
 
 // 编辑面板内回显当前规则
@@ -509,8 +537,13 @@ function updateControls(): void {
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
 function cellFromEvent(event: MouseEvent): Cell | null {
   const rect = boardEl.getBoundingClientRect();
-  const x = ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH;
-  const y = ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT;
+  let x = ((event.clientX - rect.left) / rect.width) * BOARD_WIDTH;
+  let y = ((event.clientY - rect.top) / rect.height) * BOARD_HEIGHT;
+  // 翻转视角下，先把指针位置映射回棋盘坐标
+  if (boardFlipped) {
+    x = BOARD_WIDTH - x;
+    y = BOARD_HEIGHT - y;
+  }
   const col = Math.round((x - PAD) / CELL);
   const row = Math.round((y - PAD) / CELL);
   if (!isInside(col, row)) return null;
@@ -729,6 +762,12 @@ function syncEditBrush(): void {
     option.classList.toggle("is-active", active);
     option.setAttribute("aria-pressed", String(active));
   }
+}
+
+// 编辑器的「翻转」按钮是视角开关，与当前翻转状态同步
+function syncEditFlip(): void {
+  editFlipBtn.classList.toggle("is-active", boardFlipped);
+  editFlipBtn.setAttribute("aria-pressed", String(boardFlipped));
 }
 
 // 在编辑面板内实时回显当前局面的 FEN
@@ -1032,6 +1071,11 @@ function setupEditPanel(): void {
     void resetToInitial();
   });
 
+  editFlipBtn.addEventListener("click", () => {
+    toggleBoardFlip();
+  });
+  editSwapBtn.addEventListener("click", swapSides);
+
   editLoadFenBtn.addEventListener("click", () => openFenDialog("import"));
   editFenInput.addEventListener("focus", () => editFenInput.select());
 
@@ -1201,6 +1245,36 @@ async function resetToInitial(): Promise<void> {
   }
 
   state.grid = createGrid(createInitialPosition());
+  render();
+}
+
+// 交换：红黑双方互换——棋子换成对方同兵种，同时以棋盘中心旋转 180°，
+// 让双方仍各自位于自己的半场/九宫，避免产生非标局面。
+function swapSides(): void {
+  if (!edit.active) return;
+  clearHintTimer();
+
+  const next: Grid = state.grid.map((row) => row.map(() => null));
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const piece = state.grid[row][col];
+      if (!piece) continue;
+      const targetRow = ROWS - 1 - row;
+      const targetCol = COLS - 1 - col;
+      next[targetRow][targetCol] = createPiece(
+        otherSide(piece.side),
+        piece.type,
+        targetCol,
+        targetRow,
+        piece.id,
+      );
+    }
+  }
+
+  state.grid = next;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
   render();
 }
 
@@ -1433,6 +1507,7 @@ setupMenuBar({
   newGame: openNewGameDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
+  flipBoard: toggleBoardFlip,
 });
 
 if (import.meta.env.DEV) {
@@ -1446,6 +1521,7 @@ if (import.meta.env.DEV) {
       undoMove,
       startEdit,
       exitEditMode,
+      toggleBoardFlip,
     },
   });
 }

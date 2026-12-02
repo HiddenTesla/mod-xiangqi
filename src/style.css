@@ -205,6 +205,17 @@ body {
   color: #7f8790;
 }
 
+/* 可勾选的菜单项（如「翻转棋盘」） */
+.menu__check {
+  font-size: 12px;
+  color: #e0b163;
+  visibility: hidden;
+}
+
+.menu__item[aria-checked="true"] .menu__check {
+  visibility: visible;
+}
+
 .menu__item:hover,
 .menu__item:focus-visible {
   background: rgba(255, 255, 255, 0.1);
@@ -624,16 +635,16 @@ body {
 }
 
 .game.is-edit-left .edit-panel__tools {
-  gap: 6px;
+  gap: 4px;
 }
 
 .game.is-edit-left .edit-panel__tools .button {
-  padding: 5px 10px;
+  padding: 5px 8px;
   font-size: 12px;
 }
 
 .game.is-edit-left .edit-turn__option {
-  padding: 5px 9px;
+  padding: 5px 8px;
   font-size: 12px;
 }
 

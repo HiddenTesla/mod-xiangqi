@@ -17,6 +17,8 @@ export interface MenuActions {
   newGame?: () => void;
   editPosition?: () => void;
   exportFen?: () => void;
+  // 返回翻转后的状态，用于同步菜单勾选
+  flipBoard?: () => boolean;
 }
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
@@ -175,6 +177,13 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case "export-fen":
         actions.exportFen?.();
         break;
+      case "flip-board": {
+        const flipped = actions.flipBoard?.();
+        if (typeof flipped === "boolean") {
+          actionEl.setAttribute("aria-checked", String(flipped));
+        }
+        break;
+      }
       default:
         break;
     }
