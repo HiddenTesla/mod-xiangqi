@@ -1363,6 +1363,8 @@ function exitEditMode(save: boolean): void {
     state.winner = null;
     state.endReason = null;
     state.check = isInCheck(state.grid, state.turn, state.rules);
+    // 摆好的局面若先行方已被将死（或欠行判负/判和），立即按终局处理
+    evaluatePosition();
   } else if (snapshot) {
     state.grid = snapshot.grid;
     state.turn = snapshot.turn;
