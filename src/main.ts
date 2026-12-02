@@ -115,6 +115,7 @@ const fenErrorEl = requireElement<HTMLElement>("#fen-error");
 const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
 
 const editPanel = requireElement<HTMLElement>("#edit-panel");
+const editPalettesEl = requireElement<HTMLElement>(".edit-panel__palettes");
 const editPaletteRed = requireElement<HTMLElement>("#edit-palette-red");
 const editPaletteBlack = requireElement<HTMLElement>("#edit-palette-black");
 const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
@@ -488,6 +489,7 @@ function render(): void {
   updateControls();
   syncRulesPanel();
   syncSideLabels();
+  syncEditPalettes();
   syncEditBrush();
   syncEditFlip();
   syncEditFen();
@@ -520,6 +522,11 @@ function setSideLabel(el: HTMLElement, side: Side): void {
   el.textContent = SIDE_NAMES[side];
   el.classList.toggle("board-side--red", side === "red");
   el.classList.toggle("board-side--black", side === "black");
+}
+
+// 棋盒（调色板）行顺序跟随棋盘朝向：标准视图黑方在上，翻转后红方在上
+function syncEditPalettes(): void {
+  editPalettesEl.classList.toggle("is-flipped", boardFlipped);
 }
 
 // 翻转棋盘视角：棋子与棋盘显示上下镜像，对局状态不变

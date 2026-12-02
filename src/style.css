@@ -747,6 +747,11 @@ body {
   gap: 6px;
 }
 
+/* 棋盒行顺序跟随棋盘朝向：翻转视角后红方在上 */
+.edit-panel__palettes.is-flipped {
+  flex-direction: column-reverse;
+}
+
 .edit-fen {
   display: flex;
   align-items: center;
