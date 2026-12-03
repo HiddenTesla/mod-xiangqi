@@ -266,6 +266,22 @@ body {
   outline: none;
 }
 
+/* 二级菜单：在父菜单项右侧展开 */
+.menu__submenu {
+  position: relative;
+}
+
+.menu__arrow {
+  font-size: 11px;
+  color: #7f8790;
+}
+
+.menu--submenu {
+  top: -6px;
+  left: calc(100% + 6px);
+  min-width: 168px;
+}
+
 .menu__separator {
   height: 1px;
   margin: 6px 4px;
@@ -625,6 +641,17 @@ body {
   outline-offset: calc(var(--piece-size) * 0.04);
 }
 
+/* 上一步的起点：刚走的子原来的位置（与落点同一配色） */
+.origin-mark {
+  position: absolute;
+  width: calc(var(--cell) * 0.8);
+  height: calc(var(--cell) * 0.8);
+  transform: translate(-50%, -50%);
+  border-radius: calc(var(--cell) * 0.14);
+  border: max(2px, calc(var(--cell) * 0.04)) dashed rgba(64, 126, 196, 0.9);
+  background: rgba(96, 150, 210, 0.18);
+}
+
 /* 当前选中的棋子 */
 .piece--selected {
   transform: translate(-50%, -50%) scale(1.06);
@@ -644,9 +671,125 @@ body {
   animation: piece-check-pulse 900ms ease-in-out infinite;
 }
 
+/* 将杀：败方将/帥被红叉锁死 + 光晕闪两下，取代照将的呼吸红圈 */
+.piece--mated::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent 46%,
+      rgba(224, 60, 45, 0.58) 46%,
+      rgba(224, 60, 45, 0.58) 54%,
+      transparent 54%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 46%,
+      rgba(224, 60, 45, 0.58) 46%,
+      rgba(224, 60, 45, 0.58) 54%,
+      transparent 54%
+    );
+  opacity: 0;
+  animation:
+    piece-mate-in 240ms ease-out forwards,
+    piece-mate-glow 360ms ease-out 2 240ms;
+}
+
+/* 动画播完后的静态状态（翻转视角、重绘时不再重播） */
+.piece--mated--static::before {
+  opacity: 0.85;
+  animation: none;
+}
+
+/* 欠行/困毙：败方将/帥罩上灰网 + 冷灰虚线圈，表示“无子可动” */
+.piece--stalemated::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: max(1.5px, calc(var(--piece-size) * 0.05)) dashed
+    rgba(107, 114, 123, 0.85);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(107, 114, 123, 0.5) 0 1.5px,
+      transparent 1.5px 9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(107, 114, 123, 0.5) 0 1.5px,
+      transparent 1.5px 9px
+    );
+  opacity: 0;
+  animation: piece-stalemate-in 260ms ease-out forwards;
+}
+
+/* 黑方欠行判和：同一图形换冷蓝灰，暗示“和”而非“负” */
+.piece--stalemated--draw::before {
+  border-color: rgba(93, 119, 131, 0.85);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(93, 119, 131, 0.45) 0 1.5px,
+      transparent 1.5px 9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(93, 119, 131, 0.45) 0 1.5px,
+      transparent 1.5px 9px
+    );
+}
+
+/* 动画播完后的静态状态 */
+.piece--stalemated--static::before {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes piece-stalemate-in {
+  from {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes piece-mate-in {
+  from {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@keyframes piece-mate-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(224, 60, 45, 0);
+  }
+  50% {
+    box-shadow: 0 0 20px 7px rgba(224, 60, 45, 0.5);
+  }
+}
+
 /* 攻击将/帥的棋子：点击送将点位后震动 */
 .piece.is-shaking {
   animation: piece-shake 460ms ease-in-out 2;
+}
+
+/* 行棋动画中的棋子：置于其它棋子之上 */
+.piece--moving {
+  z-index: 3;
+  pointer-events: none;
 }
 
 @keyframes piece-shake {

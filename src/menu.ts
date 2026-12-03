@@ -20,6 +20,10 @@ export interface MenuActions {
   exportFen?: () => void;
   // 返回翻转后的状态，用于同步菜单勾选
   flipBoard?: () => boolean;
+  // 行棋动画等级（0 = 无动画）；勾选状态由调用方同步
+  setMoveAnimation?: (level: number) => void;
+  // 音效开关，返回切换后的状态用于同步勾选
+  toggleSound?: () => boolean;
 }
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
@@ -99,11 +103,42 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   const menubar = requireElement<HTMLElement>(".menubar");
   const items = Array.from(menubar.querySelectorAll<HTMLElement>(".menubar__item"));
 
+  // 二级菜单：触发器通过 aria-controls 指向子菜单本身
+  interface Submenu {
+    trigger: HTMLElement;
+    submenu: HTMLElement;
+    wrapper: HTMLElement;
+  }
+
+  const submenus: Submenu[] = Array.from(
+    menubar.querySelectorAll<HTMLElement>("[data-submenu]"),
+  ).flatMap((trigger) => {
+    const id = trigger.getAttribute("aria-controls") ?? "";
+    const submenu = id ? document.getElementById(id) : null;
+    const wrapper = trigger.parentElement;
+    if (!(submenu instanceof HTMLElement) || !wrapper) return [];
+    return [{ trigger, submenu, wrapper }];
+  });
+
   // 记录由悬停切换打开的菜单，避免紧接着的点击把它关掉
   let hoverOpenedItem: HTMLElement | null = null;
 
+  const setSubmenuOpen = (submenu: Submenu, open: boolean): void => {
+    submenu.trigger.setAttribute("aria-expanded", String(open));
+    submenu.submenu.hidden = !open;
+  };
+
+  const closeSubmenus = (): void => {
+    for (const submenu of submenus) setSubmenuOpen(submenu, false);
+  };
+
+  const openSubmenu = (target: Submenu): void => {
+    for (const submenu of submenus) setSubmenuOpen(submenu, submenu === target);
+  };
+
   const closeMenus = (): void => {
     hoverOpenedItem = null;
+    closeSubmenus();
     for (const item of items) {
       item.classList.remove("is-open");
       requireElement(".menubar__button", item).setAttribute(
@@ -149,6 +184,40 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       requireElement<HTMLElement>(".menu", item).hidden = false;
       hoverOpenedItem = item;
     });
+
+    // 悬停到二级菜单以外的条目时，收起已展开的二级菜单
+    const rootMenu = requireElement<HTMLElement>(".menu", item);
+    rootMenu.addEventListener("pointerover", (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".menu__submenu")) return;
+      closeSubmenus();
+    });
+  }
+
+  // 二级菜单：移入展开、移出收起；点击触发器切换；→ 键进入
+  for (const submenu of submenus) {
+    const { trigger, submenu: list, wrapper } = submenu;
+
+    wrapper.addEventListener("pointerenter", () => openSubmenu(submenu));
+
+    wrapper.addEventListener("pointerleave", (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && wrapper.contains(next)) return;
+      setSubmenuOpen(submenu, false);
+    });
+
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      // 已展开则收起，否则展开（hidden 也可能为 "until-found"）
+      setSubmenuOpen(submenu, list.hidden === true);
+    });
+
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowRight") return;
+      event.preventDefault();
+      openSubmenu(submenu);
+      list.querySelector<HTMLElement>(".menu__item")?.focus();
+    });
   }
 
   menubar.addEventListener("click", (event) => {
@@ -185,6 +254,18 @@ export function setupMenuBar(actions: MenuActions = {}): void {
         const flipped = actions.flipBoard?.();
         if (typeof flipped === "boolean") {
           actionEl.setAttribute("aria-checked", String(flipped));
+        }
+        break;
+      }
+      case "move-animation": {
+        const level = Number(actionEl.dataset.level);
+        if (Number.isInteger(level)) actions.setMoveAnimation?.(level);
+        break;
+      }
+      case "toggle-sound": {
+        const enabled = actions.toggleSound?.();
+        if (typeof enabled === "boolean") {
+          actionEl.setAttribute("aria-checked", String(enabled));
         }
         break;
       }
