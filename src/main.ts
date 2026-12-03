@@ -337,8 +337,8 @@ let hintPendingKey: string | null = null;
 let boardFlipped = false;
 // 正在播放的行棋动画（渲染时据此让移动的棋子从起点滑到落点）
 let moveAnimation: MoveAnimationState | null = null;
-// 将杀的锁死特效是否已播过（避免每次重绘重播）
-let mateEffectShown = false;
+// 将杀/欠行的锁死特效是否已播过（避免每次重绘重播）
+let terminalEffectShown = false;
 // 等待动画结束后再响的落子声
 let moveSoundTimer = 0;
 // 终局判定音效（将杀 / 和棋）
@@ -519,11 +519,25 @@ function createPieceEl(piece: Piece): HTMLElement {
     state.endReason === "checkmate" &&
     state.winner !== null &&
     piece.side !== state.winner;
+  // 欠行/困毙：败方将/帥罩上灰网（判和时用冷蓝灰）
+  const stalematedGeneral =
+    piece.type === "general" &&
+    ((state.endReason === "stalemate" &&
+      state.winner !== null &&
+      piece.side !== state.winner) ||
+      (state.endReason === "draw" && piece.side === state.turn));
   if (matedGeneral) {
     el.classList.add("piece--mated");
     // 只在首次渲染时播一次锁死动画，翻转/重绘保持静态
-    if (mateEffectShown) el.classList.add("piece--mated--static");
-    else mateEffectShown = true;
+    if (terminalEffectShown) el.classList.add("piece--mated--static");
+    else terminalEffectShown = true;
+  } else if (stalematedGeneral) {
+    el.classList.add("piece--stalemated");
+    if (state.endReason === "draw") {
+      el.classList.add("piece--stalemated--draw");
+    }
+    if (terminalEffectShown) el.classList.add("piece--stalemated--static");
+    else terminalEffectShown = true;
   } else if (
     piece.type === "general" &&
     piece.side === state.turn &&
@@ -1468,7 +1482,7 @@ function resetGame(
   cancelAi();
   cancelHint();
   cancelMoveAnimation();
-  mateEffectShown = false;
+  terminalEffectShown = false;
   deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
@@ -2023,7 +2037,7 @@ function startEdit(): void {
   cancelAi();
   cancelHint();
   cancelMoveAnimation();
-  mateEffectShown = false;
+  terminalEffectShown = false;
   clearHintTimer();
   edit.snapshot = {
     grid: cloneGrid(state.grid),
@@ -2107,8 +2121,8 @@ function exitEditMode(save: boolean): void {
   // 局面不满足限制时不允许完成（与按钮禁用双重保险）
   if (save && getEditIssues().length > 0) return;
   const snapshot = edit.snapshot;
-  // 摆好的局面可能本身就是将杀，需要重新播特效
-  mateEffectShown = false;
+  // 摆好的局面可能本身就是将杀/欠行，需要重新播特效
+  terminalEffectShown = false;
   deactivateEdit();
 
   if (save) {
@@ -2270,8 +2284,8 @@ function makeMove(from: Cell, to: Cell): void {
   if (!piece) return;
 
   cancelHint();
-  // 新的一步：允许将杀特效重新播放
-  mateEffectShown = false;
+  // 新的一步：允许将杀/欠行特效重新播放
+  terminalEffectShown = false;
 
   const captured = state.grid[to.row][to.col];
   state.history.push({
@@ -2337,7 +2351,7 @@ function undoMove(): void {
   cancelAi();
   cancelHint();
   cancelMoveAnimation();
-  mateEffectShown = false;
+  terminalEffectShown = false;
   if (!undoLastPly()) return;
 
   const anyHuman = !isAiSide("red") || !isAiSide("black");

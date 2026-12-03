@@ -704,6 +704,62 @@ body {
   animation: none;
 }
 
+/* 欠行/困毙：败方将/帥罩上灰网 + 冷灰虚线圈，表示“无子可动” */
+.piece--stalemated::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  border: max(1.5px, calc(var(--piece-size) * 0.05)) dashed
+    rgba(107, 114, 123, 0.85);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(107, 114, 123, 0.5) 0 1.5px,
+      transparent 1.5px 9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(107, 114, 123, 0.5) 0 1.5px,
+      transparent 1.5px 9px
+    );
+  opacity: 0;
+  animation: piece-stalemate-in 260ms ease-out forwards;
+}
+
+/* 黑方欠行判和：同一图形换冷蓝灰，暗示“和”而非“负” */
+.piece--stalemated--draw::before {
+  border-color: rgba(93, 119, 131, 0.85);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(93, 119, 131, 0.45) 0 1.5px,
+      transparent 1.5px 9px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(93, 119, 131, 0.45) 0 1.5px,
+      transparent 1.5px 9px
+    );
+}
+
+/* 动画播完后的静态状态 */
+.piece--stalemated--static::before {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes piece-stalemate-in {
+  from {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes piece-mate-in {
   from {
     opacity: 0;
