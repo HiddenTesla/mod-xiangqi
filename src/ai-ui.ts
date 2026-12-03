@@ -121,3 +121,55 @@ export function createAiEditor(
     },
   };
 }
+
+// 「提示」等级：只用于主界面的提示功能，与双方 AI 等级相互独立
+export interface HintLevelEditor {
+  render(level: number): void;
+  read(): number;
+}
+
+export function createHintLevelEditor(
+  container: HTMLElement,
+  onChange?: (level: number) => void,
+): HintLevelEditor {
+  let level = DEFAULT_LEVEL;
+
+  const rowEl = document.createElement("div");
+  rowEl.className = "ai-row ai-row--hint";
+
+  const label = document.createElement("span");
+  label.className = "ai-row__side";
+  label.textContent = "提示";
+
+  const select = document.createElement("select");
+  select.className = "ai-row__level";
+  select.setAttribute("aria-label", "提示难度");
+  for (const difficulty of DIFFICULTIES) {
+    const option = document.createElement("option");
+    option.value = String(difficulty.level);
+    option.textContent = `${difficulty.level} · ${difficulty.name}`;
+    option.title = difficulty.note;
+    select.append(option);
+  }
+  select.addEventListener("change", () => {
+    level = Number(select.value);
+    onChange?.(level);
+  });
+
+  const note = document.createElement("span");
+  note.className = "ai-row__note";
+  note.textContent = "仅用于「提示」，不影响双方 AI";
+
+  rowEl.append(label, select, note);
+  container.replaceChildren(rowEl);
+
+  return {
+    render(next) {
+      level = next;
+      select.value = String(level);
+    },
+    read() {
+      return level;
+    },
+  };
+}

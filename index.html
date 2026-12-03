@@ -305,6 +305,14 @@
               <button
                 type="button"
                 class="button button--small"
+                id="hint-button"
+                title="提示：让 AI 推荐一步（不会落子）"
+              >
+                提示
+              </button>
+              <button
+                type="button"
+                class="button button--small"
                 id="undo-button"
                 title="悔棋（Ctrl+Z）"
               >
@@ -410,6 +418,12 @@
           id="ai-options"
           role="group"
           aria-label="对战方式"
+        ></div>
+        <div
+          class="ai-options ai-options--hint"
+          id="ai-hint"
+          role="group"
+          aria-label="提示难度"
         ></div>
         <div class="dialog__actions">
           <button type="submit" class="button" value="close">关闭</button>

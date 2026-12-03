@@ -1,7 +1,7 @@
 import "./style.css";
 import { findBestMove } from "./ai";
 import type { AiMove, AiRequest, AiResponse } from "./ai";
-import { createAiEditor } from "./ai-ui";
+import { createAiEditor, createHintLevelEditor } from "./ai-ui";
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -21,6 +21,7 @@ import {
   NOTATION_STYLE_NAMES,
   NOTATION_STYLES,
   formatHistory,
+  formatMove,
   type FormattedMove,
   type NotationStyle,
 } from "./notation";
@@ -58,6 +59,12 @@ interface HintState {
   pinned: boolean;
 }
 
+// 「提示」推荐的走法：只高亮、不落子
+interface Suggestion {
+  from: Cell;
+  to: Cell;
+}
+
 interface GameState {
   grid: Grid;
   turn: Side;
@@ -76,6 +83,10 @@ interface GameState {
   ai: AiConfig;
   // 正在思考的一方（null 表示没有 AI 在思考）
   thinking: Side | null;
+  // 「提示」功能使用的难度等级（与双方 AI 无关）
+  hintLevel: number;
+  // AI 推荐的走法（高亮显示，不自动执行）
+  suggestion: Suggestion | null;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -139,6 +150,7 @@ const movesEl = requireElement<HTMLElement>("#moves");
 const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
 const movesStyleButtons: HTMLButtonElement[] = [];
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
+const hintButton = requireElement<HTMLButtonElement>("#hint-button");
 const resultDetailEl = requireElement<HTMLElement>("#game-result");
 
 const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
@@ -178,6 +190,7 @@ const newGameRulesEl = requireElement<HTMLElement>("#new-game-rules");
 const newGameAiEl = requireElement<HTMLElement>("#new-game-ai");
 const aiDialog = requireElement<HTMLDialogElement>("#ai-dialog");
 const aiOptionsEl = requireElement<HTMLElement>("#ai-options");
+const hintLevelEl = requireElement<HTMLElement>("#ai-hint");
 
 // 规则编辑器：新一局对话框与编辑面板共用同一套渲染/读取逻辑
 const newGameRules = createRulesEditor(newGameRulesEl);
@@ -186,6 +199,13 @@ const editRules = createRulesEditor(editRulesEl, applyEditRules);
 // 人机设置：对战设置对话框即时生效，新的一局对话框在开始时读取
 const aiSettingsEditor = createAiEditor(aiOptionsEl, applyAiConfig);
 const newGameAi = createAiEditor(newGameAiEl);
+
+// 提示等级：与双方 AI 等级相互独立，修改后立即生效
+const hintLevelEditor = createHintLevelEditor(hintLevelEl, (level) => {
+  state.hintLevel = level;
+  cancelHint();
+  render();
+});
 
 const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
@@ -230,6 +250,8 @@ const state: GameState = {
     black: { enabled: false, level: 4 },
   },
   thinking: null,
+  hintLevel: 6,
+  suggestion: null,
 };
 
 const edit: EditState = {
@@ -362,24 +384,57 @@ function renderMarkers(): void {
   markersEl.replaceChildren(...els);
 }
 
-// 送将点位提示：圈出所有正在攻击我方将/帥的棋子
+// 送将点位提示 + 「提示」推荐走法：共用特效层
 function renderAttackers(): void {
-  if (!state.hint) {
-    fxEl.replaceChildren();
-    return;
-  }
-
+  const els: HTMLElement[] = [];
   const hint = state.hint;
-  const els = hint.attackers.map((attacker) => {
-    const el = document.createElement("div");
-    el.className = hint.pinned
-      ? "attacker-ring attacker-ring--pinned"
-      : "attacker-ring";
-    el.style.left = `${displayX(attacker.col)}%`;
-    el.style.top = `${displayY(attacker.row)}%`;
-    return el;
-  });
+  if (hint) {
+    for (const attacker of hint.attackers) {
+      const el = document.createElement("div");
+      el.className = hint.pinned
+        ? "attacker-ring attacker-ring--pinned"
+        : "attacker-ring";
+      el.style.left = `${displayX(attacker.col)}%`;
+      el.style.top = `${displayY(attacker.row)}%`;
+      els.push(el);
+    }
+  }
+  els.push(...createSuggestionEls());
   fxEl.replaceChildren(...els);
+}
+
+// 「提示」推荐走法：起点虚线圈、落点实线圈 + 记谱标签
+function createSuggestionEls(): HTMLElement[] {
+  const suggestion = state.suggestion;
+  if (!suggestion) return [];
+
+  const from = document.createElement("div");
+  from.className = "hint-ring hint-ring--from";
+  from.style.left = `${displayX(suggestion.from.col)}%`;
+  from.style.top = `${displayY(suggestion.from.row)}%`;
+
+  const to = document.createElement("div");
+  to.className = "hint-ring hint-ring--to";
+  to.style.left = `${displayX(suggestion.to.col)}%`;
+  to.style.top = `${displayY(suggestion.to.row)}%`;
+
+  const els: HTMLElement[] = [from, to];
+  const piece = state.grid[suggestion.from.row][suggestion.from.col];
+  if (piece) {
+    const text = formatMove(
+      state.grid,
+      piece,
+      suggestion.from,
+      suggestion.to,
+    )[state.notationStyle];
+    const label = document.createElement("div");
+    label.className = "hint-label";
+    label.style.left = `${displayX(suggestion.to.col)}%`;
+    label.style.top = `${displayY(suggestion.to.row)}%`;
+    label.textContent = `提示 ${text}`;
+    els.push(label);
+  }
+  return els;
 }
 
 // 点击送将点位后让被高亮的攻击者震动一下
@@ -502,7 +557,8 @@ function setNotationStyle(style: NotationStyle): void {
   if (state.notationStyle === style) return;
   state.notationStyle = style;
   syncNotationButtons();
-  renderMoves();
+  // 整页重绘：提示标签按新记谱方式重新生成
+  render();
 }
 
 function updateStatus(): void {
@@ -634,10 +690,19 @@ function applyEditRules(): void {
   render();
 }
 
-// 按钮可用性：没有棋谱时不能悔棋，编辑时隐藏
+// 按钮可用性：没有棋谱时不能悔棋；AI 思考或提示计算中禁用提示
 function updateControls(): void {
   undoButton.hidden = edit.active;
   undoButton.disabled = edit.active || state.history.length === 0;
+
+  hintButton.hidden = edit.active;
+  hintButton.disabled =
+    edit.active ||
+    isGameOver() ||
+    state.thinking !== null ||
+    isAiSide(state.turn) ||
+    hintPending !== null;
+  hintButton.title = `提示：让 AI 推荐一步（等级 ${state.hintLevel}），不会落子`;
 }
 
 // 把鼠标位置换算成最近的交叉点，偏离太远则视为点空白。
@@ -734,19 +799,23 @@ function selectPiece(cell: Cell): void {
   const piece = state.grid[cell.row][cell.col];
   if (!piece) return;
 
+  cancelHint();
   clearHintTimer();
   state.hint = null;
+  state.suggestion = null;
   state.selected = { col: cell.col, row: cell.row };
   state.moves = getMoveHints(state.grid, piece, state.rules);
   render();
 }
 
 function clearSelection(): void {
+  cancelHint();
   clearHintTimer();
-  if (!state.selected && !state.hint) return;
+  if (!state.selected && !state.hint && !state.suggestion) return;
   state.hint = null;
   state.selected = null;
   state.moves = [];
+  state.suggestion = null;
   render();
 }
 
@@ -807,15 +876,32 @@ function getAiWorker(): Worker | null {
     });
     worker.addEventListener("message", (event: MessageEvent<AiResponse>) => {
       aiInFlight = false;
+      hintInFlight = false;
+      const pendingHint = hintPending;
+      if (pendingHint && pendingHint.id === event.data.id) {
+        hintPending = null;
+        finishHint(pendingHint, event.data.move);
+        return;
+      }
       handleAiResult(event.data.id, event.data.move);
     });
     worker.addEventListener("error", () => {
       aiInFlight = false;
+      hintInFlight = false;
       aiWorker = null;
       aiWorkerFailed = true;
+      const hint = hintPending;
+      if (hint) {
+        hintPending = null;
+        // Worker 不可用：改在主线程同步计算
+        finishHint(
+          hint,
+          findBestMove(hint.grid, hint.side, hint.rules, hint.level),
+        );
+        return;
+      }
       const pending = aiPending;
       if (!pending) return;
-      // Worker 不可用：改在主线程同步计算
       handleAiResult(
         pending.id,
         findBestMove(pending.grid, pending.side, pending.rules, pending.level),
@@ -848,10 +934,12 @@ function cancelAi(): void {
 
 function startAiTurn(): void {
   const side = state.turn;
+  cancelHint();
   state.thinking = side;
   state.selected = null;
   state.moves = [];
   state.hint = null;
+  state.suggestion = null;
   clearHintTimer();
 
   const id = aiRequestId + 1;
@@ -948,6 +1036,7 @@ function maybeRunAi(): void {
 // 应用人机设置（立即生效）
 function applyAiConfig(config: AiConfig): void {
   cancelAi();
+  cancelHint();
   state.ai = {
     red: { ...config.red },
     black: { ...config.black },
@@ -958,8 +1047,125 @@ function applyAiConfig(config: AiConfig): void {
 
 function openAiDialog(): void {
   aiSettingsEditor.render(state.ai);
+  hintLevelEditor.render(state.hintLevel);
   aiDialog.returnValue = "";
   aiDialog.showModal();
+}
+
+// ---------- 提示：AI 推荐一步，但不落子 ----------
+
+interface HintRequestState {
+  id: number;
+  side: Side;
+  grid: Grid;
+  rules: GameRules;
+  level: number;
+}
+
+let hintRequestId = 0;
+let hintInFlight = false;
+let hintPending: HintRequestState | null = null;
+
+// 取消尚未返回的提示（新局 / 悔棋 / 落子 / 编辑 / 修改难度时）
+function cancelHint(): void {
+  hintRequestId += 1;
+  hintPending = null;
+  if (hintInFlight) {
+    hintInFlight = false;
+    aiWorker?.terminate();
+    aiWorker = null;
+    aiWorkerFailed = false;
+  }
+}
+
+function requestHint(): void {
+  if (edit.active || isGameOver()) return;
+  if (state.thinking || isAiSide(state.turn)) return;
+  if (hintPending) return;
+
+  const id = hintRequestId + 1;
+  hintRequestId = id;
+  hintPending = {
+    id,
+    side: state.turn,
+    // 与 AI 走子使用同一套引擎，只是不把结果应用到棋盘
+    grid: cloneGrid(state.grid),
+    rules: { ...state.rules },
+    level: state.hintLevel,
+  };
+
+  clearHintTimer();
+  state.hint = null;
+  state.suggestion = null;
+  state.selected = null;
+  state.moves = [];
+  render();
+
+  window.setTimeout(() => launchHintSearch(id), 0);
+}
+
+function launchHintSearch(id: number): void {
+  const pending = hintPending;
+  if (!pending || pending.id !== id) return;
+
+  const worker = getAiWorker();
+  if (worker) {
+    hintInFlight = true;
+    const request: AiRequest = {
+      id,
+      grid: pending.grid,
+      side: pending.side,
+      rules: pending.rules,
+      level: pending.level,
+    };
+    worker.postMessage(request);
+    return;
+  }
+
+  window.setTimeout(() => {
+    const current = hintPending;
+    if (!current || current.id !== id) return;
+    finishHint(
+      current,
+      findBestMove(current.grid, current.side, current.rules, current.level),
+    );
+  }, 0);
+}
+
+function finishHint(pending: HintRequestState, move: AiMove | null): void {
+  if (pending.id !== hintRequestId) return;
+  hintPending = null;
+
+  if (
+    edit.active ||
+    isGameOver() ||
+    state.thinking ||
+    state.turn !== pending.side
+  ) {
+    render();
+    return;
+  }
+
+  if (!move) {
+    render();
+    return;
+  }
+
+  const piece = state.grid[move.from.row][move.from.col];
+  if (!piece || piece.side !== pending.side) {
+    render();
+    return;
+  }
+
+  // 只高亮，不落子：选中起点并标出推荐目标
+  state.suggestion = {
+    from: { col: move.from.col, row: move.from.row },
+    to: { col: move.to.col, row: move.to.row },
+  };
+  state.selected = { col: move.from.col, row: move.from.row };
+  state.moves = getMoveHints(state.grid, piece, state.rules);
+  state.hint = null;
+  render();
 }
 
 function resetGame(
@@ -968,6 +1174,7 @@ function resetGame(
 ): void {
   clearHintTimer();
   cancelAi();
+  cancelHint();
   deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
@@ -986,6 +1193,9 @@ function resetGame(
     // 人机设置同样在重新开局时保留（可在新一局对话框中修改）
     ai: { red: { ...ai.red }, black: { ...ai.black } },
     thinking: null,
+    // 提示等级是界面偏好，也保留
+    hintLevel: state.hintLevel,
+    suggestion: null,
   } satisfies GameState);
   render();
   maybeRunAi();
@@ -1502,6 +1712,7 @@ function closePieceMenu(): void {
 function startEdit(): void {
   if (edit.active) return;
   cancelAi();
+  cancelHint();
   clearHintTimer();
   edit.snapshot = {
     grid: cloneGrid(state.grid),
@@ -1524,6 +1735,7 @@ function startEdit(): void {
   state.selected = null;
   state.moves = [];
   state.hint = null;
+  state.suggestion = null;
   state.lastMove = null;
   state.check = false;
   state.winner = null;
@@ -1697,6 +1909,7 @@ function loadIntoEdit(grid: Grid, turn: Side): void {
   state.selected = null;
   state.moves = [];
   state.hint = null;
+  state.suggestion = null;
   state.lastMove = null;
   state.check = false;
   render();
@@ -1741,6 +1954,8 @@ function makeMove(from: Cell, to: Cell): void {
   const piece = state.grid[from.row][from.col];
   if (!piece) return;
 
+  cancelHint();
+
   const captured = state.grid[to.row][to.col];
   state.history.push({
     side: piece.side,
@@ -1759,6 +1974,7 @@ function makeMove(from: Cell, to: Cell): void {
   state.selected = null;
   state.moves = [];
   state.hint = null;
+  state.suggestion = null;
   clearHintTimer();
   state.turn = otherSide(state.turn);
 
@@ -1798,6 +2014,7 @@ function undoLastPly(): boolean {
 function undoMove(): void {
   if (edit.active) return;
   cancelAi();
+  cancelHint();
   if (!undoLastPly()) return;
 
   const anyHuman = !isAiSide("red") || !isAiSide("black");
@@ -1808,6 +2025,7 @@ function undoMove(): void {
   state.selected = null;
   state.moves = [];
   state.hint = null;
+  state.suggestion = null;
   clearHintTimer();
 
   const previous = state.history[state.history.length - 1];
@@ -2149,6 +2367,7 @@ boardEl.addEventListener("contextmenu", (event) => {
   openPieceMenu(cell, event.clientX, event.clientY);
 });
 undoButton.addEventListener("click", undoMove);
+hintButton.addEventListener("click", requestHint);
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
 
 newGameDialog.addEventListener("close", () => {
@@ -2190,6 +2409,7 @@ if (import.meta.env.DEV) {
       toggleBoardFlip,
       applyAiConfig,
       cancelAi,
+      requestHint,
     },
   });
 }
