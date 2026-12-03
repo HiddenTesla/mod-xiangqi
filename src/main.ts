@@ -163,6 +163,7 @@ const movesStyleButtons: HTMLButtonElement[] = [];
 const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 const hintButton = requireElement<HTMLButtonElement>("#hint-button");
 const resultDetailEl = requireElement<HTMLElement>("#game-result");
+const faviconLink = requireElement<HTMLLinkElement>("#favicon");
 
 const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
 const fenTitleEl = requireElement<HTMLElement>("#fen-title");
@@ -736,12 +737,31 @@ function syncResult(): void {
   resultDetailEl.textContent = detail ?? "";
 }
 
+// ---------- 页面图标 ----------
+
+// 两张静态 SVG：红方行棋显示「帥」，黑方行棋显示「將」，这里只切换 href
+const FAVICON_HREFS: Record<Side, string> = {
+  red: `${import.meta.env.BASE_URL}favicon-red.svg`,
+  black: `${import.meta.env.BASE_URL}favicon-black.svg`,
+};
+
+// 记住上次的图标，避免每帧重复写 href
+let faviconSide: Side | null = null;
+
+function syncFavicon(): void {
+  const side = state.turn;
+  if (side === faviconSide) return;
+  faviconSide = side;
+  faviconLink.href = FAVICON_HREFS[side];
+}
+
 function render(): void {
   renderPieces();
   renderMarkers();
   renderAttackers();
   renderMoves();
   updateStatus();
+  syncFavicon();
   syncResult();
   updateControls();
   syncRulesPanel();
