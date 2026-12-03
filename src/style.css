@@ -641,6 +641,17 @@ body {
   outline-offset: calc(var(--piece-size) * 0.04);
 }
 
+/* 上一步的起点：刚走的子原来的位置（与落点同一配色） */
+.origin-mark {
+  position: absolute;
+  width: calc(var(--cell) * 0.8);
+  height: calc(var(--cell) * 0.8);
+  transform: translate(-50%, -50%);
+  border-radius: calc(var(--cell) * 0.14);
+  border: max(2px, calc(var(--cell) * 0.04)) dashed rgba(64, 126, 196, 0.9);
+  background: rgba(96, 150, 210, 0.18);
+}
+
 /* 当前选中的棋子 */
 .piece--selected {
   transform: translate(-50%, -50%) scale(1.06);

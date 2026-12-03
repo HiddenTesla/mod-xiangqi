@@ -481,9 +481,24 @@ function renderPieces(): void {
 }
 
 function renderMarkers(): void {
-  const els = state.moves
-    .filter((move) => !move.capture)
-    .map((move) => createMarkerEl(move));
+  const els: HTMLElement[] = [];
+
+  // 上一步的起点：标记刚走的子原来的位置
+  const lastMove = state.lastMove;
+  if (lastMove) {
+    const origin = document.createElement("div");
+    origin.className = "origin-mark";
+    origin.style.left = `${displayX(lastMove.from.col)}%`;
+    origin.style.top = `${displayY(lastMove.from.row)}%`;
+    origin.title = "上一步的起点";
+    els.push(origin);
+  }
+
+  els.push(
+    ...state.moves
+      .filter((move) => !move.capture)
+      .map((move) => createMarkerEl(move)),
+  );
   markersEl.replaceChildren(...els);
 }
 
