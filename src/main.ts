@@ -39,6 +39,7 @@ import {
   simulateMove,
 } from "./rules";
 import { createRulesEditor, getActiveRuleNames } from "./rules-ui";
+import { playSound, unlockAudio } from "./sound";
 import type {
   AiConfig,
   Attacker,
@@ -98,6 +99,8 @@ interface GameState {
   suggestion: Suggestion | null;
   // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）
   animationLevel: number;
+  // 音效开关（默认开启）
+  soundEnabled: boolean;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -274,6 +277,25 @@ function saveAnimationLevel(level: number): void {
   }
 }
 
+// 音效开关（默认开启）
+const SOUND_STORAGE_KEY = "xiangqi.sound";
+
+function readStoredSoundEnabled(): boolean {
+  try {
+    return localStorage.getItem(SOUND_STORAGE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+function saveSoundEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(SOUND_STORAGE_KEY, enabled ? "on" : "off");
+  } catch {
+    // 忽略存储失败
+  }
+}
+
 const state: GameState = {
   grid: createGrid(createInitialPosition()),
   turn: "red",
@@ -296,6 +318,7 @@ const state: GameState = {
   hintLevel: 6,
   suggestion: null,
   animationLevel: readStoredAnimationLevel(),
+  soundEnabled: readStoredSoundEnabled(),
 };
 
 const edit: EditState = {
@@ -314,6 +337,10 @@ let hintPendingKey: string | null = null;
 let boardFlipped = false;
 // 正在播放的行棋动画（渲染时据此让移动的棋子从起点滑到落点）
 let moveAnimation: MoveAnimationState | null = null;
+// 等待动画结束后再响的落子声
+let moveSoundTimer = 0;
+// 终局判定音效（将杀 / 和棋）
+let endSoundTimer = 0;
 let dragState: DragState | null = null;
 // 拖曳结束后浏览器可能补发一次 click，需要忽略
 let suppressNextClick = false;
@@ -346,6 +373,38 @@ function displayY(row: number): number {
 // 取消未播完的行棋动画（悔棋、重开、编辑等场景）
 function cancelMoveAnimation(): void {
   moveAnimation = null;
+  window.clearTimeout(moveSoundTimer);
+  moveSoundTimer = 0;
+  window.clearTimeout(endSoundTimer);
+  endSoundTimer = 0;
+}
+
+// 行棋音效：等棋子落到终点再响（无动画时立即响）
+function scheduleMoveSound(kind: "move" | "capture"): void {
+  window.clearTimeout(moveSoundTimer);
+  if (!state.soundEnabled) return;
+  const delay = moveAnimationRemaining();
+  moveSoundTimer = window.setTimeout(() => {
+    moveSoundTimer = 0;
+    if (state.soundEnabled) playSound(kind);
+  }, delay);
+}
+
+// 终局音效：将杀（含困毙）与和棋各一种，紧跟在落子声之后
+function scheduleEndSound(): void {
+  const endReason = state.endReason;
+  if (!endReason) return;
+  window.clearTimeout(endSoundTimer);
+  if (!state.soundEnabled) return;
+  const kind =
+    endReason === "draw" || endReason === "insufficient"
+      ? "draw"
+      : "checkmate";
+  const delay = moveAnimationRemaining() + 200;
+  endSoundTimer = window.setTimeout(() => {
+    endSoundTimer = 0;
+    if (state.soundEnabled) playSound(kind);
+  }, delay);
 }
 
 // 还剩多少毫秒播完；没有动画时为 0
@@ -1244,6 +1303,23 @@ function syncMoveAnimationMenu(): void {
   }
 }
 
+// 音效开关：显示 → 音效（默认开启）
+function toggleSound(): boolean {
+  state.soundEnabled = !state.soundEnabled;
+  saveSoundEnabled(state.soundEnabled);
+  syncSoundMenu();
+  // 打开时试听一声，便于确认效果
+  if (state.soundEnabled) playSound("move");
+  return state.soundEnabled;
+}
+
+function syncSoundMenu(): void {
+  const item = document.querySelector<HTMLElement>(
+    '[data-action="toggle-sound"]',
+  );
+  item?.setAttribute("aria-checked", String(state.soundEnabled));
+}
+
 function openAiDialog(): void {
   aiSettingsEditor.render(state.ai);
   hintLevelEditor.render(state.hintLevel);
@@ -1398,6 +1474,8 @@ function resetGame(
     suggestion: null,
     // 行棋动画等级同样是界面偏好
     animationLevel: state.animationLevel,
+    // 音效开关同样是界面偏好
+    soundEnabled: state.soundEnabled,
   } satisfies GameState);
   render();
   maybeRunAi();
@@ -2185,8 +2263,9 @@ function makeMove(from: Cell, to: Cell): void {
   piece.col = to.col;
   piece.row = to.row;
   state.grid[to.row][to.col] = piece;
-  // 行棋动画（无动画等级下直接取消）
+  // 行棋动画（无动画等级下直接取消）与落子音效
   startMoveAnimation(piece, from, to);
+  scheduleMoveSound(captured ? "capture" : "move");
 
   state.lastMove = { from, to };
   state.selected = null;
@@ -2203,6 +2282,7 @@ function makeMove(from: Cell, to: Cell): void {
   } else {
     evaluatePosition();
   }
+  scheduleEndSound();
 
   render();
   maybeRunAi();
@@ -2568,6 +2648,12 @@ maybeRunAi();
 
 window.addEventListener("resize", updateEditLayout);
 setupUnloadGuard();
+// 首次用户交互时解锁音频（自动播放策略）
+document.addEventListener("pointerdown", unlockAudio, {
+  capture: true,
+  once: true,
+});
+document.addEventListener("keydown", unlockAudio, { capture: true, once: true });
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
@@ -2626,8 +2712,10 @@ setupMenuBar({
   exportFen: () => openFenDialog("export"),
   flipBoard: toggleBoardFlip,
   setMoveAnimation,
+  toggleSound,
 });
 syncMoveAnimationMenu();
+syncSoundMenu();
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面
@@ -2645,6 +2733,7 @@ if (import.meta.env.DEV) {
       cancelAi,
       requestHint,
       setMoveAnimation,
+      toggleSound,
     },
   });
 }

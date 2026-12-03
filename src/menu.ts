@@ -22,6 +22,8 @@ export interface MenuActions {
   flipBoard?: () => boolean;
   // 行棋动画等级（0 = 无动画）；勾选状态由调用方同步
   setMoveAnimation?: (level: number) => void;
+  // 音效开关，返回切换后的状态用于同步勾选
+  toggleSound?: () => boolean;
 }
 
 // 字体对话框：打开时渲染候选字体，确认后应用并持久化。
@@ -258,6 +260,13 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case "move-animation": {
         const level = Number(actionEl.dataset.level);
         if (Number.isInteger(level)) actions.setMoveAnimation?.(level);
+        break;
+      }
+      case "toggle-sound": {
+        const enabled = actions.toggleSound?.();
+        if (typeof enabled === "boolean") {
+          actionEl.setAttribute("aria-checked", String(enabled));
+        }
         break;
       }
       default:
