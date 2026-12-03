@@ -1,7 +1,7 @@
 // 中国象棋 AI：紧凑棋盘表示 + Alpha-Beta 搜索。
 // 纯本地计算、不联网，由 src/ai-worker.ts 在 Web Worker 中调用，
 // 也可在主线程同步调用（Worker 不可用时兜底）。
-import { COLS, ROWS } from "./board";
+import { COLS, ROWS, createInitialPosition } from "./board";
 import type { GameRules, Grid, PieceType, Side } from "./types";
 
 const SIZE = COLS * ROWS;
@@ -76,6 +76,8 @@ export interface Difficulty {
   timeMs: number;
   // 随机走子的概率：低难度偶尔（或多数时候）随意走
   randomRate: number;
+  // 多样度：在「最佳着法分数 - variety」之内的着法里按权重随机选，0 = 只走最佳
+  variety: number;
 }
 
 export const DIFFICULTIES: readonly Difficulty[] = [
@@ -86,6 +88,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 1,
     timeMs: 80,
     randomRate: 0.9,
+    variety: 60,
   },
   {
     level: 2,
@@ -94,6 +97,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 1,
     timeMs: 120,
     randomRate: 0.55,
+    variety: 45,
   },
   {
     level: 3,
@@ -102,6 +106,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 2,
     timeMs: 180,
     randomRate: 0.3,
+    variety: 35,
   },
   {
     level: 4,
@@ -110,6 +115,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 2,
     timeMs: 260,
     randomRate: 0.15,
+    variety: 28,
   },
   {
     level: 5,
@@ -118,6 +124,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 3,
     timeMs: 360,
     randomRate: 0.08,
+    variety: 22,
   },
   {
     level: 6,
@@ -126,6 +133,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 4,
     timeMs: 500,
     randomRate: 0.03,
+    variety: 16,
   },
   {
     level: 7,
@@ -134,6 +142,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 5,
     timeMs: 700,
     randomRate: 0.01,
+    variety: 12,
   },
   {
     level: 8,
@@ -142,6 +151,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 6,
     timeMs: 1000,
     randomRate: 0,
+    variety: 8,
   },
   {
     level: 9,
@@ -150,6 +160,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 10,
     timeMs: 1600,
     randomRate: 0,
+    variety: 6,
   },
   {
     level: 10,
@@ -158,6 +169,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     maxDepth: 16,
     timeMs: 2600,
     randomRate: 0,
+    variety: 3,
   },
 ];
 
@@ -170,6 +182,270 @@ export function getDifficulty(level: number): Difficulty {
     Math.max(MIN_LEVEL, Math.round(level)),
   );
   return DIFFICULTIES[clamped - 1];
+}
+
+// ---------- 开局库 ----------
+// 开局库只给常见开局着法一点「偏好加分」，不写死概率：
+// 同一局面下若有多个着法评分接近，仍按接近程度随机挑一个。
+
+interface BookMove {
+  from: number;
+  to: number;
+}
+
+interface BookNode {
+  move: BookMove;
+  children?: BookNode[];
+}
+
+const squareIndex = (col: number, row: number): number => row * COLS + col;
+
+const bookMove = (
+  fromCol: number,
+  fromRow: number,
+  toCol: number,
+  toRow: number,
+): BookMove => ({
+  from: squareIndex(fromCol, fromRow),
+  to: squareIndex(toCol, toRow),
+});
+
+const OPENING_TREE: BookNode[] = [
+  {
+    // 炮二平五（中炮）
+    move: bookMove(7, 7, 4, 7),
+    children: [
+      {
+        // 馬8进7（屏风马）
+        move: bookMove(7, 0, 6, 2),
+        children: [
+          { move: bookMove(7, 9, 6, 7) }, // 马二进三
+          { move: bookMove(8, 9, 7, 9) }, // 车一平二
+        ],
+      },
+      {
+        // 馬2进3（屏风马）
+        move: bookMove(1, 0, 2, 2),
+        children: [
+          { move: bookMove(7, 9, 6, 7) }, // 马二进三
+          { move: bookMove(8, 9, 7, 9) }, // 车一平二
+        ],
+      },
+      {
+        // 炮8平5（顺炮）
+        move: bookMove(7, 2, 4, 2),
+        children: [{ move: bookMove(7, 9, 6, 7) }],
+      },
+      {
+        // 炮2平5（列炮）
+        move: bookMove(1, 2, 4, 2),
+        children: [{ move: bookMove(7, 9, 6, 7) }],
+      },
+    ],
+  },
+  {
+    // 炮八平五（中炮）
+    move: bookMove(1, 7, 4, 7),
+    children: [
+      {
+        move: bookMove(7, 0, 6, 2), // 馬8进7
+        children: [
+          { move: bookMove(1, 9, 2, 7) }, // 马八进七
+          { move: bookMove(7, 9, 6, 7) }, // 马二进三
+        ],
+      },
+      {
+        move: bookMove(1, 0, 2, 2), // 馬2进3
+        children: [
+          { move: bookMove(1, 9, 2, 7) },
+          { move: bookMove(7, 9, 6, 7) },
+        ],
+      },
+      {
+        move: bookMove(7, 2, 4, 2), // 炮8平5
+        children: [
+          { move: bookMove(1, 9, 2, 7) },
+          { move: bookMove(7, 9, 6, 7) },
+        ],
+      },
+      {
+        move: bookMove(1, 2, 4, 2), // 炮2平5
+        children: [
+          { move: bookMove(1, 9, 2, 7) },
+          { move: bookMove(7, 9, 6, 7) },
+        ],
+      },
+    ],
+  },
+  {
+    // 兵七进一（仙人指路）
+    move: bookMove(2, 6, 2, 5),
+    children: [
+      {
+        move: bookMove(1, 2, 2, 2), // 炮2平3（卒底炮）
+        children: [
+          { move: bookMove(1, 9, 2, 7) }, // 马八进七
+          { move: bookMove(7, 9, 6, 7) }, // 马二进三
+        ],
+      },
+      {
+        move: bookMove(7, 0, 6, 2), // 馬8进7
+        children: [
+          { move: bookMove(1, 9, 2, 7) },
+          { move: bookMove(7, 9, 6, 7) },
+        ],
+      },
+      {
+        move: bookMove(6, 3, 6, 4), // 卒7进1
+        children: [{ move: bookMove(1, 9, 2, 7) }],
+      },
+    ],
+  },
+  {
+    // 相三进五（飞相局）
+    move: bookMove(6, 9, 4, 7),
+    children: [
+      {
+        move: bookMove(7, 2, 4, 2), // 炮8平5
+        children: [
+          { move: bookMove(2, 6, 2, 5) }, // 兵七进一
+          { move: bookMove(1, 9, 2, 7) }, // 马八进七
+        ],
+      },
+      {
+        move: bookMove(7, 0, 6, 2), // 馬8进7
+        children: [
+          { move: bookMove(2, 6, 2, 5) },
+          { move: bookMove(1, 9, 2, 7) },
+        ],
+      },
+      {
+        move: bookMove(2, 3, 2, 4), // 卒3进1
+        children: [{ move: bookMove(1, 9, 2, 7) }],
+      },
+    ],
+  },
+  {
+    // 马八进七（起马局）
+    move: bookMove(1, 9, 2, 7),
+    children: [
+      {
+        move: bookMove(2, 3, 2, 4), // 卒3进1
+        children: [
+          { move: bookMove(7, 9, 6, 7) }, // 马二进三
+          { move: bookMove(0, 9, 1, 9) }, // 车九平八
+        ],
+      },
+      {
+        move: bookMove(7, 2, 4, 2), // 炮8平5
+        children: [
+          { move: bookMove(7, 9, 6, 7) },
+          { move: bookMove(0, 9, 1, 9) },
+        ],
+      },
+    ],
+  },
+];
+
+// 开局库着法的搜索深度与时间上限：开局阶段局面简单
+const BOOK_DEPTH = 4;
+const BOOK_SEARCH_MS = 400;
+
+function initialEnginePosition(): Int8Array {
+  const pos = new Int8Array(SIZE);
+  for (const piece of createInitialPosition()) {
+    const code = CODE_BY_TYPE[piece.type];
+    pos[piece.row * COLS + piece.col] = piece.side === "red" ? code : -code;
+  }
+  return pos;
+}
+
+// 局面键：与规则无关的紧凑字符串（含行棋方）
+function positionKey(pos: Int8Array, side: 1 | -1): string {
+  let key = side === 1 ? "r" : "b";
+  for (let index = 0; index < SIZE; index++) {
+    key += String.fromCharCode(pos[index] + 64);
+  }
+  return key;
+}
+
+function buildOpeningBook(): Map<string, Set<number>> {
+  const book = new Map<string, Set<number>>();
+
+  const walk = (nodes: BookNode[], pos: Int8Array, side: 1 | -1): void => {
+    const key = positionKey(pos, side);
+    let moves = book.get(key);
+    if (!moves) {
+      moves = new Set();
+      book.set(key, moves);
+    }
+    for (const node of nodes) {
+      moves.add(node.move.from * SIZE + node.move.to);
+    }
+    for (const node of nodes) {
+      if (!node.children || node.children.length === 0) continue;
+      const next = pos.slice();
+      next[node.move.to] = next[node.move.from];
+      next[node.move.from] = 0;
+      walk(node.children, next, (side === 1 ? -1 : 1) as 1 | -1);
+    }
+  };
+
+  walk(OPENING_TREE, initialEnginePosition(), 1);
+  return book;
+}
+
+const OPENING_BOOK = buildOpeningBook();
+
+// 当前局面下的开局库着法（只用于加分，不强制选择）
+function getOpeningMoves(pos: Int8Array, side: 1 | -1): Set<number> | null {
+  return OPENING_BOOK.get(positionKey(pos, side)) ?? null;
+}
+
+// 找到某一方将/帥所在格（没有则 -1）
+function findGeneralSquare(pos: Int8Array, side: 1 | -1): number {
+  const target = side * GENERAL;
+  for (let index = 0; index < SIZE; index++) {
+    if (pos[index] === target) return index;
+  }
+  return -1;
+}
+
+// 在「评分与最佳着法足够接近」的着法里，按接近程度加权随机挑一步。
+// 评分相差不大时未必走 top 1；相差明显时只走最佳着法。
+function pickVariedMove(
+  roots: { move: number; score: number }[],
+  variety: number,
+  bestMove: number,
+  generalFrom: number,
+): number | null {
+  if (roots.length <= 1) return null;
+
+  let best = -INF;
+  for (const root of roots) {
+    if (root.score > best) best = root.score;
+  }
+
+  const candidates = roots.filter((root) => {
+    if (root.move !== bestMove && generalFrom >= 0) {
+      // 随机选择时不走将/帥（极少有真正等价的将帅走法）
+      if (((root.move / SIZE) | 0) === generalFrom) return false;
+    }
+    return best - root.score <= variety;
+  });
+  if (candidates.length <= 1) return null;
+
+  // 与最佳分越接近，权重越高
+  const weights = candidates.map((root) => variety - (best - root.score) + 1);
+  let total = 0;
+  for (const weight of weights) total += weight;
+
+  let roll = Math.random() * total;
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return candidates[i].move;
+  }
+  return candidates[candidates.length - 1].move;
 }
 
 // ---------- 对外接口 ----------
@@ -220,7 +496,8 @@ function decodeMove(move: number): AiMove {
 
 // 位置分（红方视角，行 0 为黑方底线；黑方镜像取表）
 const POSITION_BONUS: Record<number, (row: number, col: number) => number> = {
-  [GENERAL]: (row) => (row >= 8 ? 4 : 0),
+  // 将/帥偏向留在底线（离开底线很多步都是白费一步棋）
+  [GENERAL]: (row) => (row >= 9 ? 20 : 0),
   [ADVISOR]: () => 0,
   [ELEPHANT]: () => 0,
   [HORSE]: (row, col) =>
@@ -436,7 +713,8 @@ class Search {
   private readonly pos: Int8Array;
   private readonly rootSide: 1 | -1;
   private readonly rules: GameRules;
-  private readonly deadline: number;
+  // 思考时限；「多样度」探测时会临时缩短
+  private deadline: number;
   private readonly kings: [number, number];
   private hash: number;
   private nodes = 0;
@@ -747,10 +1025,92 @@ class Search {
     return legal;
   }
 
-  iterate(maxDepth: number): { move: number; score: number; depth: number } {
+  // 对给定着法逐个搜索，返回同深度的精确分（供开局库内部比较使用）
+  moveScores(moves: number[], depth: number): { move: number; score: number }[] {
+    if (depth <= 0) return [];
+    const side = this.rootSide;
+    const results: { move: number; score: number }[] = [];
+    try {
+      for (const move of moves) {
+        this.make(move, 0);
+        if (this.isChecked(side)) {
+          this.unmake(move, 0);
+          continue;
+        }
+        const score = -this.search(depth - 1, -INF, INF, 1);
+        this.unmake(move, 0);
+        results.push({ move, score });
+      }
+    } catch (error) {
+      if (error !== ABORT) throw error;
+    }
+    return results;
+  }
+
+  // 收集与最佳着法分差不超过 variety 的着法（分数为同深度的精确值），
+  // 用于增加同一局面下的应着变化。
+  varietyCandidates(
+    depth: number,
+    bestScore: number,
+    variety: number,
+  ): { move: number; score: number }[] {
+    if (variety <= 0 || depth <= 0) return [];
+    const remaining = this.deadline - performance.now();
+    if (remaining <= 0) return [];
+
+    const saved = this.deadline;
+    // 只用剩余时间的一部分做探测（最多 150ms），避免把思考时间拖满
+    this.deadline = performance.now() + Math.min(remaining * 0.5, 150);
+    try {
+      return this.collectVarietyCandidates(depth, bestScore, variety);
+    } finally {
+      this.deadline = saved;
+    }
+  }
+
+  private collectVarietyCandidates(
+    depth: number,
+    bestScore: number,
+    variety: number,
+  ): { move: number; score: number }[] {
+    const side = this.rootSide;
+    const floor = bestScore - variety - 1;
+    const moves = this.movesAt(0);
+    this.generate(side, moves);
+    const scores = this.scoresAt(0);
+    this.scoreMoves(moves, scores, 0, 0);
+    sortByScore(moves, scores);
+
+    const candidates: { move: number; score: number }[] = [];
+    try {
+      for (let i = 0; i < moves.length; i++) {
+        const move = moves[i];
+        this.make(move, 0);
+        if (this.isChecked(side)) {
+          this.unmake(move, 0);
+          continue;
+        }
+        // 固定下界：明显低于阈值的着法会被快速裁掉
+        const score = -this.search(depth - 1, -INF, -floor, 1);
+        this.unmake(move, 0);
+        if (score > floor) candidates.push({ move, score });
+      }
+    } catch (error) {
+      if (error !== ABORT) throw error;
+    }
+    return candidates;
+  }
+
+  iterate(maxDepth: number): {
+    move: number;
+    score: number;
+    depth: number;
+    roots: { move: number; score: number }[];
+  } {
     let bestMove = 0;
     let bestScore = 0;
     let completedDepth = 0;
+    let roots: { move: number; score: number }[] = [];
 
     for (let depth = 1; depth <= maxDepth; depth++) {
       try {
@@ -758,6 +1118,7 @@ class Search {
         bestMove = result.move;
         bestScore = result.score;
         completedDepth = depth;
+        roots = result.roots;
         // 已找到己方必胜杀棋，无需继续加深
         if (bestScore >= MATE - MAX_PLY) break;
       } catch (error) {
@@ -767,13 +1128,19 @@ class Search {
       if (performance.now() >= this.deadline) break;
     }
 
-    return { move: bestMove, score: bestScore, depth: completedDepth };
+    return {
+      move: bestMove,
+      score: bestScore,
+      depth: completedDepth,
+      roots,
+    };
   }
 
-  private searchRoot(
-    depth: number,
-    preferred: number,
-  ): { move: number; score: number } {
+  private searchRoot(depth: number, preferred: number): {
+    move: number;
+    score: number;
+    roots: { move: number; score: number }[];
+  } {
     const side = this.rootSide;
     const moves = this.movesAt(0);
     this.generate(side, moves);
@@ -786,6 +1153,7 @@ class Search {
     let legal = 0;
     let alpha = -INF;
     const beta = INF;
+    const roots: { move: number; score: number }[] = [];
 
     for (let i = 0; i < moves.length; i++) {
       const move = moves[i];
@@ -800,12 +1168,14 @@ class Search {
       if (score > best) {
         best = score;
         bestMove = move;
+        // 只有提升 alpha 的着法分数是精确值，可用于「多样度」挑选
+        roots.push({ move, score });
       }
       if (score > alpha) alpha = score;
     }
 
-    if (legal === 0) return { move: 0, score: -MATE };
-    return { move: bestMove, score: best };
+    if (legal === 0) return { move: 0, score: -MATE, roots };
+    return { move: bestMove, score: best, roots };
   }
 
   private search(
@@ -971,9 +1341,36 @@ export function findBestMove(
   const difficulty = getDifficulty(level);
   const position = toPosition(grid);
   const rootSide: 1 | -1 = side === "red" ? 1 : -1;
-  const search = new Search(position, rootSide, rules, difficulty.timeMs);
+  const generalFrom = findGeneralSquare(position, rootSide);
+  const bookMoves = getOpeningMoves(position, rootSide);
+  const search = new Search(
+    position,
+    rootSide,
+    rules,
+    bookMoves ? Math.min(difficulty.timeMs, BOOK_SEARCH_MS) : difficulty.timeMs,
+  );
   const legal = search.legalRootMoves();
   if (legal.length === 0) return null;
+
+  // 开局库局面：只在库中着法里按评分挑选（评分接近时随机，不必是 top 1）
+  if (bookMoves) {
+    const legalBook = legal.filter((move) => bookMoves.has(move));
+    if (legalBook.length > 0) {
+      const depth = Math.min(BOOK_DEPTH, Math.max(2, difficulty.maxDepth));
+      const scored = search.moveScores(legalBook, depth);
+      if (scored.length > 0) {
+        scored.sort((a, b) => b.score - a.score);
+        const top = scored[0].move;
+        const varied = pickVariedMove(
+          scored,
+          difficulty.variety,
+          top,
+          generalFrom,
+        );
+        return decodeMove(varied ?? top);
+      }
+    }
+  }
 
   let chosen = legal[0];
   if (difficulty.randomRate > 0 && Math.random() < difficulty.randomRate) {
@@ -981,6 +1378,24 @@ export function findBestMove(
   } else {
     const result = search.iterate(difficulty.maxDepth);
     if (result.move !== 0) chosen = result.move;
+
+    // 若多个可行着法评分接近，按接近程度加权随机挑一个，未必是 top 1
+    let candidates = result.roots;
+    if (result.depth > 0) {
+      const probed = search.varietyCandidates(
+        result.depth,
+        result.score,
+        difficulty.variety,
+      );
+      if (probed.length > candidates.length) candidates = probed;
+    }
+    const varied = pickVariedMove(
+      candidates,
+      difficulty.variety,
+      result.move,
+      generalFrom,
+    );
+    if (varied !== null) chosen = varied;
   }
 
   return decodeMove(chosen);
