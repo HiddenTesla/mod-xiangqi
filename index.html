@@ -149,19 +149,43 @@
           </aside>
           <div class="game__board-col">
             <div class="board-wrap">
-              <span
+              <div
                 class="board-side board-side--top board-side--black"
                 id="board-side-top"
               >
-                黑方
-              </span>
+                <span class="board-side__name">黑方</span>
+                <div
+                  class="board-side__modes"
+                  role="group"
+                  aria-label="黑方对战方式"
+                >
+                  <button type="button" class="board-side__mode" data-ai-mode="human">
+                    人类
+                  </button>
+                  <button type="button" class="board-side__mode" data-ai-mode="ai">
+                    AI
+                  </button>
+                </div>
+              </div>
               <div class="board" id="board" aria-label="中国象棋棋盘"></div>
-              <span
+              <div
                 class="board-side board-side--bottom board-side--red"
                 id="board-side-bottom"
               >
-                红方
-              </span>
+                <span class="board-side__name">红方</span>
+                <div
+                  class="board-side__modes"
+                  role="group"
+                  aria-label="红方对战方式"
+                >
+                  <button type="button" class="board-side__mode" data-ai-mode="human">
+                    人类
+                  </button>
+                  <button type="button" class="board-side__mode" data-ai-mode="ai">
+                    AI
+                  </button>
+                </div>
+              </div>
             </div>
             <div
               class="edit-panel"

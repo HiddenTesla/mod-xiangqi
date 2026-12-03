@@ -55,7 +55,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
 }
 
 .game__bar {
@@ -65,6 +65,48 @@ body {
   justify-content: center;
   gap: 10px 14px;
   width: var(--board-w);
+}
+
+/* 主界面：棋盘上下两侧的「人类 / AI」切换（跟随红黑标识一起翻转） */
+.board-side__modes {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+}
+
+.board-side__modes[hidden] {
+  display: none;
+}
+
+.board-side__mode {
+  appearance: none;
+  padding: 1px 7px;
+  border: 0;
+  background: transparent;
+  color: #c9bfa8;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  text-indent: 0;
+  cursor: pointer;
+}
+
+.board-side__mode:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.board-side__mode.is-active {
+  background: #b02e26;
+  color: #ffffff;
+}
+
+.board-side__mode:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: -2px;
 }
 
 /* ---------- 当前规则面板（棋盘左侧） ---------- */

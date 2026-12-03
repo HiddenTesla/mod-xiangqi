@@ -247,7 +247,7 @@ const state: GameState = {
   notationStyle: "chinese",
   ai: {
     red: { enabled: false, level: 4 },
-    black: { enabled: false, level: 4 },
+    black: { enabled: true, level: 4 },
   },
   thinking: null,
   hintLevel: 6,
@@ -657,10 +657,44 @@ function syncSideLabels(): void {
   setSideLabel(boardSideBottomEl, boardFlipped ? "black" : "red");
 }
 
+// 棋盘上下标识：红黑位置随翻转对调，并同步该侧的人类/AI 切换
 function setSideLabel(el: HTMLElement, side: Side): void {
-  el.textContent = SIDE_NAMES[side];
+  el.dataset.side = side;
   el.classList.toggle("board-side--red", side === "red");
   el.classList.toggle("board-side--black", side === "black");
+
+  const nameEl = el.querySelector<HTMLElement>(".board-side__name");
+  if (nameEl) nameEl.textContent = SIDE_NAMES[side];
+
+  const modesEl = el.querySelector<HTMLElement>(".board-side__modes");
+  if (modesEl) {
+    modesEl.setAttribute("aria-label", `${SIDE_NAMES[side]}对战方式`);
+    modesEl.hidden = edit.active;
+  }
+
+  const aiEnabled = state.ai[side].enabled;
+  for (const button of el.querySelectorAll<HTMLButtonElement>(
+    ".board-side__mode",
+  )) {
+    const isAi = button.dataset.aiMode === "ai";
+    const active = isAi === aiEnabled;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+    button.title = isAi
+      ? `${SIDE_NAMES[side]}由电脑走（等级 ${state.ai[side].level}）`
+      : `${SIDE_NAMES[side]}由玩家走`;
+  }
+}
+
+// 主界面直接切换某一方的人类 / AI
+function setSideAi(side: Side, enabled: boolean): void {
+  if (state.ai[side].enabled === enabled) return;
+  const next: AiConfig = {
+    red: { ...state.ai.red },
+    black: { ...state.ai.black },
+  };
+  next[side].enabled = enabled;
+  applyAiConfig(next);
 }
 
 // 棋盒（调色板）行顺序跟随棋盘朝向：标准视图黑方在上，翻转后红方在上
@@ -2345,6 +2379,7 @@ setupBoard();
 setupNotationStyles();
 render();
 syncNotationButtons();
+maybeRunAi();
 
 window.addEventListener("resize", updateEditLayout);
 
@@ -2368,6 +2403,17 @@ boardEl.addEventListener("contextmenu", (event) => {
 });
 undoButton.addEventListener("click", undoMove);
 hintButton.addEventListener("click", requestHint);
+for (const el of [boardSideTopEl, boardSideBottomEl]) {
+  el.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest<HTMLElement>(".board-side__mode");
+    if (!button) return;
+    const side = el.dataset.side;
+    if (side !== "red" && side !== "black") return;
+    setSideAi(side, button.dataset.aiMode === "ai");
+  });
+}
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
 
 newGameDialog.addEventListener("close", () => {
