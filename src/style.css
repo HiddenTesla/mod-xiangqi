@@ -266,6 +266,22 @@ body {
   outline: none;
 }
 
+/* 二级菜单：在父菜单项右侧展开 */
+.menu__submenu {
+  position: relative;
+}
+
+.menu__arrow {
+  font-size: 11px;
+  color: #7f8790;
+}
+
+.menu--submenu {
+  top: -6px;
+  left: calc(100% + 6px);
+  min-width: 168px;
+}
+
 .menu__separator {
   height: 1px;
   margin: 6px 4px;
@@ -647,6 +663,12 @@ body {
 /* 攻击将/帥的棋子：点击送将点位后震动 */
 .piece.is-shaking {
   animation: piece-shake 460ms ease-in-out 2;
+}
+
+/* 行棋动画中的棋子：置于其它棋子之上 */
+.piece--moving {
+  z-index: 3;
+  pointer-events: none;
 }
 
 @keyframes piece-shake {

@@ -65,6 +65,15 @@ interface Suggestion {
   to: Cell;
 }
 
+// 行棋动画：起点相对落点的像素偏移 + 已开始的时间
+interface MoveAnimationState {
+  pieceId: string;
+  offsetX: number;
+  offsetY: number;
+  duration: number;
+  startedAt: number;
+}
+
 interface GameState {
   grid: Grid;
   turn: Side;
@@ -87,6 +96,8 @@ interface GameState {
   hintLevel: number;
   // AI 推荐的走法（高亮显示，不自动执行）
   suggestion: Suggestion | null;
+  // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）
+  animationLevel: number;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -231,6 +242,37 @@ const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
 // 悬浮在送将点位上多久后显示攻击者
 const HINT_DELAY = 1000;
 
+// 行棋动画等级：0 = 无动画，1（最慢）～5（最快）的耗时（ms）。
+// 同一等级下耗时固定，与棋子走的距离无关。
+const MOVE_ANIMATION_DURATIONS = [0, 700, 520, 380, 270, 180] as const;
+const MAX_MOVE_ANIMATION_LEVEL = MOVE_ANIMATION_DURATIONS.length - 1;
+const DEFAULT_MOVE_ANIMATION_LEVEL = 3;
+const MOVE_ANIMATION_STORAGE_KEY = "xiangqi.moveAnimation";
+
+function readStoredAnimationLevel(): number {
+  try {
+    const raw = localStorage.getItem(MOVE_ANIMATION_STORAGE_KEY);
+    if (!raw) return DEFAULT_MOVE_ANIMATION_LEVEL;
+    const level = Number(raw);
+    if (Number.isInteger(level) && level >= 0 && level <= MAX_MOVE_ANIMATION_LEVEL) {
+      return level;
+    }
+    // 记录非法时清理旧值
+    localStorage.removeItem(MOVE_ANIMATION_STORAGE_KEY);
+  } catch {
+    // localStorage 不可用时用默认等级
+  }
+  return DEFAULT_MOVE_ANIMATION_LEVEL;
+}
+
+function saveAnimationLevel(level: number): void {
+  try {
+    localStorage.setItem(MOVE_ANIMATION_STORAGE_KEY, String(level));
+  } catch {
+    // 忽略存储失败
+  }
+}
+
 const state: GameState = {
   grid: createGrid(createInitialPosition()),
   turn: "red",
@@ -252,6 +294,7 @@ const state: GameState = {
   thinking: null,
   hintLevel: 6,
   suggestion: null,
+  animationLevel: readStoredAnimationLevel(),
 };
 
 const edit: EditState = {
@@ -268,6 +311,8 @@ let hintTimer = 0;
 let hintPendingKey: string | null = null;
 // 是否翻转棋盘视角（显示 → 翻转棋盘），仅影响显示与点击映射
 let boardFlipped = false;
+// 正在播放的行棋动画（渲染时据此让移动的棋子从起点滑到落点）
+let moveAnimation: MoveAnimationState | null = null;
 let dragState: DragState | null = null;
 // 拖曳结束后浏览器可能补发一次 click，需要忽略
 let suppressNextClick = false;
@@ -295,6 +340,63 @@ function displayX(col: number): number {
 function displayY(row: number): number {
   const y = toPercentY(row);
   return boardFlipped ? 100 - y : y;
+}
+
+// 取消未播完的行棋动画（悔棋、重开、编辑等场景）
+function cancelMoveAnimation(): void {
+  moveAnimation = null;
+}
+
+// 还剩多少毫秒播完；没有动画时为 0
+function moveAnimationRemaining(): number {
+  if (!moveAnimation) return 0;
+  const elapsed = performance.now() - moveAnimation.startedAt;
+  return Math.max(0, moveAnimation.duration - elapsed);
+}
+
+// 记录一步棋的动画：起点按当前显示方向（含翻转）折算成像素偏移
+function startMoveAnimation(piece: Piece, from: Cell, to: Cell): void {
+  const duration = MOVE_ANIMATION_DURATIONS[state.animationLevel] ?? 0;
+  if (duration <= 0) {
+    cancelMoveAnimation();
+    return;
+  }
+  const rect = boardEl.getBoundingClientRect();
+  moveAnimation = {
+    pieceId: piece.id,
+    offsetX: ((displayX(from.col) - displayX(to.col)) / 100) * rect.width,
+    offsetY: ((displayY(from.row) - displayY(to.row)) / 100) * rect.height,
+    duration,
+    startedAt: performance.now(),
+  };
+}
+
+// 渲染棋子时若它正在移动，用 Web Animations 从起点滑到落点。
+// 动画途中可能因 AI 开始思考等原因重绘，此时按剩余比例接着走，不从头播放。
+function applyMoveAnimation(el: HTMLElement, piece: Piece): void {
+  const anim = moveAnimation;
+  if (!anim || anim.pieceId !== piece.id) return;
+
+  const remaining = moveAnimationRemaining();
+  if (remaining <= 0) {
+    cancelMoveAnimation();
+    return;
+  }
+
+  const ratio = remaining / anim.duration;
+  el.classList.add("piece--moving");
+  const animation = el.animate(
+    [
+      {
+        transform: `translate(-50%, -50%) translate(${anim.offsetX * ratio}px, ${anim.offsetY * ratio}px)`,
+      },
+      { transform: "translate(-50%, -50%)" },
+    ],
+    { duration: remaining, easing: "ease-in-out", fill: "none" },
+  );
+  animation.addEventListener("finish", () => {
+    el.classList.remove("piece--moving");
+  });
 }
 
 function isSameCell(a: Cell | null, b: Cell | null): boolean {
@@ -355,6 +457,7 @@ function createPieceEl(piece: Piece): HTMLElement {
   if (state.lastMove && isSameCell(state.lastMove.to, piece)) {
     el.classList.add("piece--last");
   }
+  applyMoveAnimation(el, piece);
   return el;
 }
 
@@ -988,7 +1091,11 @@ function startAiTurn(): void {
   };
   render();
 
-  aiTimer = window.setTimeout(() => launchAiSearch(id), AI_THINK_DELAY);
+  // 等对手的行棋动画播完再开始思考，避免动画被 AI 的落子打断
+  aiTimer = window.setTimeout(
+    () => launchAiSearch(id),
+    AI_THINK_DELAY + moveAnimationRemaining(),
+  );
 }
 
 function launchAiSearch(id: number): void {
@@ -1077,6 +1184,29 @@ function applyAiConfig(config: AiConfig): void {
   };
   render();
   maybeRunAi();
+}
+
+// 行棋动画等级：显示 → 行棋动画（0 = 无动画，1～5 由慢到快）
+function setMoveAnimation(level: number): void {
+  if (!Number.isInteger(level) || level < 0 || level > MAX_MOVE_ANIMATION_LEVEL) {
+    return;
+  }
+  state.animationLevel = level;
+  saveAnimationLevel(level);
+  syncMoveAnimationMenu();
+}
+
+// 同步菜单里动画等级的勾选状态
+function syncMoveAnimationMenu(): void {
+  const items = document.querySelectorAll<HTMLElement>(
+    '[data-action="move-animation"]',
+  );
+  for (const item of items) {
+    item.setAttribute(
+      "aria-checked",
+      String(Number(item.dataset.level) === state.animationLevel),
+    );
+  }
 }
 
 function openAiDialog(): void {
@@ -1209,6 +1339,7 @@ function resetGame(
   clearHintTimer();
   cancelAi();
   cancelHint();
+  cancelMoveAnimation();
   deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
@@ -1230,6 +1361,8 @@ function resetGame(
     // 提示等级是界面偏好，也保留
     hintLevel: state.hintLevel,
     suggestion: null,
+    // 行棋动画等级同样是界面偏好
+    animationLevel: state.animationLevel,
   } satisfies GameState);
   render();
   maybeRunAi();
@@ -1758,6 +1891,7 @@ function startEdit(): void {
   if (edit.active) return;
   cancelAi();
   cancelHint();
+  cancelMoveAnimation();
   clearHintTimer();
   edit.snapshot = {
     grid: cloneGrid(state.grid),
@@ -1920,6 +2054,7 @@ async function resetToInitial(): Promise<void> {
 function swapSides(): void {
   if (!edit.active) return;
   clearHintTimer();
+  cancelMoveAnimation();
 
   const next: Grid = state.grid.map((row) => row.map(() => null));
   for (let row = 0; row < ROWS; row++) {
@@ -1949,6 +2084,7 @@ function swapSides(): void {
 function loadIntoEdit(grid: Grid, turn: Side): void {
   if (!edit.active) return;
   clearHintTimer();
+  cancelMoveAnimation();
   state.grid = grid;
   state.turn = turn;
   state.selected = null;
@@ -2014,6 +2150,8 @@ function makeMove(from: Cell, to: Cell): void {
   piece.col = to.col;
   piece.row = to.row;
   state.grid[to.row][to.col] = piece;
+  // 行棋动画（无动画等级下直接取消）
+  startMoveAnimation(piece, from, to);
 
   state.lastMove = { from, to };
   state.selected = null;
@@ -2060,6 +2198,7 @@ function undoMove(): void {
   if (edit.active) return;
   cancelAi();
   cancelHint();
+  cancelMoveAnimation();
   if (!undoLastPly()) return;
 
   const anyHuman = !isAiSide("red") || !isAiSide("black");
@@ -2451,7 +2590,9 @@ setupMenuBar({
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
   flipBoard: toggleBoardFlip,
+  setMoveAnimation,
 });
+syncMoveAnimationMenu();
 
 if (import.meta.env.DEV) {
   // 开发期调试入口，便于构造将死 / 困毙局面
@@ -2468,6 +2609,7 @@ if (import.meta.env.DEV) {
       applyAiConfig,
       cancelAi,
       requestHint,
+      setMoveAnimation,
     },
   });
 }

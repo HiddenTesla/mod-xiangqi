@@ -134,6 +134,107 @@
                 <span class="menu__check" aria-hidden="true">✓</span>
               </button>
             </li>
+            <li class="menu__separator" role="separator"></li>
+            <li class="menu__submenu" role="none">
+              <button
+                type="button"
+                class="menu__item menu__item--submenu"
+                role="menuitem"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="menu-animation"
+                data-submenu
+              >
+                <span>行棋动画</span>
+                <span class="menu__arrow" aria-hidden="true">▸</span>
+              </button>
+              <ul
+                class="menu menu--submenu"
+                id="menu-animation"
+                role="menu"
+                aria-label="行棋动画"
+                hidden
+              >
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="false"
+                    data-action="move-animation"
+                    data-level="0"
+                  >
+                    <span>无动画</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="false"
+                    data-action="move-animation"
+                    data-level="1"
+                  >
+                    <span>1 级（最慢）</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="false"
+                    data-action="move-animation"
+                    data-level="2"
+                  >
+                    <span>2 级</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="true"
+                    data-action="move-animation"
+                    data-level="3"
+                  >
+                    <span>3 级</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="false"
+                    data-action="move-animation"
+                    data-level="4"
+                  >
+                    <span>4 级</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    class="menu__item"
+                    role="menuitemradio"
+                    aria-checked="false"
+                    data-action="move-animation"
+                    data-level="5"
+                  >
+                    <span>5 级（最快）</span>
+                    <span class="menu__check" aria-hidden="true">✓</span>
+                  </button>
+                </li>
+              </ul>
+            </li>
           </ul>
         </div>
       </nav>
