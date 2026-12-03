@@ -1548,6 +1548,17 @@ function needsConfirmBeforeReset(): boolean {
   return countPieces(state.grid) >= 6 && countDiffFromInitial(state.grid) >= 4;
 }
 
+// 关页面前保护：与编辑器「清空/恢复初始」同一判定——
+// 当前局面与初始（开局）或清空局面差异较大时，请浏览器弹出确认
+function setupUnloadGuard(): void {
+  window.addEventListener("beforeunload", (event) => {
+    if (!needsConfirmBeforeReset()) return;
+    event.preventDefault();
+    // 旧版浏览器需写入 returnValue 才会弹出确认
+    event.returnValue = "";
+  });
+}
+
 function cloneGrid(grid: Grid): Grid {
   return grid.map((row) => row.map((piece) => (piece ? { ...piece } : null)));
 }
@@ -2382,6 +2393,7 @@ syncNotationButtons();
 maybeRunAi();
 
 window.addEventListener("resize", updateEditLayout);
+setupUnloadGuard();
 
 boardEl.addEventListener("click", handleBoardClick);
 boardEl.addEventListener("mousemove", handleBoardMove);
