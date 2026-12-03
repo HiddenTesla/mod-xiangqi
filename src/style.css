@@ -671,6 +671,60 @@ body {
   animation: piece-check-pulse 900ms ease-in-out infinite;
 }
 
+/* 将杀：败方将/帥被红叉锁死 + 光晕闪两下，取代照将的呼吸红圈 */
+.piece--mated::before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent 46%,
+      rgba(224, 60, 45, 0.58) 46%,
+      rgba(224, 60, 45, 0.58) 54%,
+      transparent 54%
+    ),
+    linear-gradient(
+      -45deg,
+      transparent 46%,
+      rgba(224, 60, 45, 0.58) 46%,
+      rgba(224, 60, 45, 0.58) 54%,
+      transparent 54%
+    );
+  opacity: 0;
+  animation:
+    piece-mate-in 240ms ease-out forwards,
+    piece-mate-glow 360ms ease-out 2 240ms;
+}
+
+/* 动画播完后的静态状态（翻转视角、重绘时不再重播） */
+.piece--mated--static::before {
+  opacity: 0.85;
+  animation: none;
+}
+
+@keyframes piece-mate-in {
+  from {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@keyframes piece-mate-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(224, 60, 45, 0);
+  }
+  50% {
+    box-shadow: 0 0 20px 7px rgba(224, 60, 45, 0.5);
+  }
+}
+
 /* 攻击将/帥的棋子：点击送将点位后震动 */
 .piece.is-shaking {
   animation: piece-shake 460ms ease-in-out 2;
