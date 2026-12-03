@@ -49,6 +49,16 @@
                 新的一局…
               </button>
             </li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="ai-settings"
+              >
+                人机设置…
+              </button>
+            </li>
             <li class="menu__separator" role="separator"></li>
             <li role="none">
               <button
@@ -139,19 +149,43 @@
           </aside>
           <div class="game__board-col">
             <div class="board-wrap">
-              <span
+              <div
                 class="board-side board-side--top board-side--black"
                 id="board-side-top"
               >
-                黑方
-              </span>
+                <span class="board-side__name">黑方</span>
+                <div
+                  class="board-side__modes"
+                  role="group"
+                  aria-label="黑方对战方式"
+                >
+                  <button type="button" class="board-side__mode" data-ai-mode="human">
+                    人类
+                  </button>
+                  <button type="button" class="board-side__mode" data-ai-mode="ai">
+                    AI
+                  </button>
+                </div>
+              </div>
               <div class="board" id="board" aria-label="中国象棋棋盘"></div>
-              <span
+              <div
                 class="board-side board-side--bottom board-side--red"
                 id="board-side-bottom"
               >
-                红方
-              </span>
+                <span class="board-side__name">红方</span>
+                <div
+                  class="board-side__modes"
+                  role="group"
+                  aria-label="红方对战方式"
+                >
+                  <button type="button" class="board-side__mode" data-ai-mode="human">
+                    人类
+                  </button>
+                  <button type="button" class="board-side__mode" data-ai-mode="ai">
+                    AI
+                  </button>
+                </div>
+              </div>
             </div>
             <div
               class="edit-panel"
@@ -295,6 +329,14 @@
               <button
                 type="button"
                 class="button button--small"
+                id="hint-button"
+                title="提示：让 AI 推荐一步（不会落子）"
+              >
+                提示
+              </button>
+              <button
+                type="button"
+                class="button button--small"
                 id="undo-button"
                 title="悔棋（Ctrl+Z）"
               >
@@ -373,11 +415,42 @@
           role="group"
           aria-label="自定义规则"
         ></div>
+        <p class="dialog__hint">对战方式：每一方都可以交给电脑，也可在对局中通过「对局 → 人机设置…」修改。</p>
+        <div
+          class="ai-options"
+          id="new-game-ai"
+          role="group"
+          aria-label="对战方式"
+        ></div>
         <div class="dialog__actions">
           <button type="submit" class="button" value="cancel">取消</button>
           <button type="submit" class="button button--primary" value="start">
             开始
           </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="ai-dialog" aria-labelledby="ai-dialog-title">
+      <form class="dialog__form" id="ai-form" method="dialog">
+        <h2 class="dialog__title" id="ai-dialog-title">人机对战设置</h2>
+        <p class="dialog__hint">
+          红黑双方可以各自选择人类或 AI，并单独设置难度。修改立即生效。
+        </p>
+        <div
+          class="ai-options"
+          id="ai-options"
+          role="group"
+          aria-label="对战方式"
+        ></div>
+        <div
+          class="ai-options ai-options--hint"
+          id="ai-hint"
+          role="group"
+          aria-label="提示难度"
+        ></div>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="close">关闭</button>
         </div>
       </form>
     </dialog>

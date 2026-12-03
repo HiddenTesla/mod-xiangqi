@@ -55,7 +55,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
 }
 
 .game__bar {
@@ -65,6 +65,48 @@ body {
   justify-content: center;
   gap: 10px 14px;
   width: var(--board-w);
+}
+
+/* 主界面：棋盘上下两侧的「人类 / AI」切换（跟随红黑标识一起翻转） */
+.board-side__modes {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+}
+
+.board-side__modes[hidden] {
+  display: none;
+}
+
+.board-side__mode {
+  appearance: none;
+  padding: 1px 7px;
+  border: 0;
+  background: transparent;
+  color: #c9bfa8;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  text-indent: 0;
+  cursor: pointer;
+}
+
+.board-side__mode:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.board-side__mode.is-active {
+  background: #b02e26;
+  color: #ffffff;
+}
+
+.board-side__mode:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: -2px;
 }
 
 /* ---------- 当前规则面板（棋盘左侧） ---------- */
@@ -415,6 +457,55 @@ body {
   background: transparent;
 }
 
+/* 「提示」推荐走法：起点虚线、落点实线 + 记谱标签 */
+.hint-ring {
+  position: absolute;
+  width: calc(var(--piece-size) * 1.35);
+  height: calc(var(--piece-size) * 1.35);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+
+.hint-ring--from {
+  border: max(2px, calc(var(--piece-size) * 0.05)) dashed
+    rgba(255, 214, 120, 1);
+  box-shadow: 0 0 12px rgba(255, 205, 90, 0.55);
+}
+
+.hint-ring--to {
+  border: max(2px, calc(var(--piece-size) * 0.05)) solid
+    rgba(255, 205, 90, 0.98);
+  box-shadow:
+    0 0 18px rgba(255, 205, 90, 0.6),
+    inset 0 0 14px rgba(255, 205, 90, 0.35);
+  animation: hint-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes hint-pulse {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(0.9);
+    opacity: 0.65;
+  }
+}
+
+.hint-label {
+  position: absolute;
+  transform: translate(-50%, calc(-50% - var(--piece-size) * 1.1));
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 205, 90, 0.7);
+  background: rgba(24, 30, 36, 0.92);
+  color: #ffd97a;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .attacker-ring {
   --shake: calc(var(--piece-size) * 0.05);
 
@@ -653,6 +744,29 @@ body {
 .game__status[data-state="edit"]::before {
   background: #e0b163;
   box-shadow: 0 0 10px rgba(224, 177, 99, 0.6);
+}
+
+/* AI 思考中：呼吸圆点 */
+.game__status[data-state="thinking"] {
+  color: #9fd8c7;
+}
+
+.game__status[data-state="thinking"]::before {
+  background: #63d0b2;
+  box-shadow: 0 0 10px rgba(99, 208, 178, 0.7);
+  animation: status-thinking 900ms ease-in-out infinite;
+}
+
+@keyframes status-thinking {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
 }
 
 /* 终局说明（将死 / 困毙 / 判和）：在状态栏下方另起一行 */
@@ -1396,6 +1510,105 @@ body {
 .rule-option__note {
   font-size: 12px;
   color: #9aa3ad;
+}
+
+/* ---------- 人机设置 ---------- */
+
+.ai-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0;
+}
+
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ai-row__side {
+  flex: none;
+  width: 3em;
+  font-size: 14px;
+  color: #e8e2d4;
+}
+
+.ai-row__side--red {
+  color: #e2897f;
+}
+
+.ai-row__side--black {
+  color: #c3ccd6;
+}
+
+.ai-row__note {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: #9aa3ad;
+  text-align: right;
+}
+
+.ai-row__modes {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ai-row__mode {
+  appearance: none;
+  padding: 5px 14px;
+  border: 0;
+  background: transparent;
+  color: #c9bfa8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-row__mode:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ai-row__mode.is-active {
+  background: #b02e26;
+  color: #ffffff;
+}
+
+.ai-row__mode:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: -2px;
+}
+
+.ai-row__level {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #e8e2d4;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-row__level:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-row__level:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 1px;
 }
 
 .dialog__actions {
