@@ -1,4 +1,7 @@
 import "./style.css";
+import { findBestMove } from "./ai";
+import type { AiMove, AiRequest, AiResponse } from "./ai";
+import { createAiEditor } from "./ai-ui";
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -26,6 +29,7 @@ import {
   createGrid,
   findCheckers,
   getGameStatus,
+  getLegalMoves,
   getMoveHints,
   isInCheck,
   isInside,
@@ -35,6 +39,7 @@ import {
 } from "./rules";
 import { createRulesEditor, getActiveRuleNames } from "./rules-ui";
 import type {
+  AiConfig,
   Attacker,
   Cell,
   EndReason,
@@ -67,6 +72,10 @@ interface GameState {
   rules: GameRules;
   // 棋谱渲染方式：中文 / WXF / UCI
   notationStyle: NotationStyle;
+  // 红黑双方各自是人类还是电脑
+  ai: AiConfig;
+  // 正在思考的一方（null 表示没有 AI 在思考）
+  thinking: Side | null;
 }
 
 // 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
@@ -166,10 +175,17 @@ const confirmDialog = requireElement<HTMLDialogElement>("#confirm-dialog");
 const confirmMessageEl = requireElement<HTMLElement>("#confirm-message");
 const newGameDialog = requireElement<HTMLDialogElement>("#new-game-dialog");
 const newGameRulesEl = requireElement<HTMLElement>("#new-game-rules");
+const newGameAiEl = requireElement<HTMLElement>("#new-game-ai");
+const aiDialog = requireElement<HTMLDialogElement>("#ai-dialog");
+const aiOptionsEl = requireElement<HTMLElement>("#ai-options");
 
 // 规则编辑器：新一局对话框与编辑面板共用同一套渲染/读取逻辑
 const newGameRules = createRulesEditor(newGameRulesEl);
 const editRules = createRulesEditor(editRulesEl, applyEditRules);
+
+// 人机设置：对战设置对话框即时生效，新的一局对话框在开始时读取
+const aiSettingsEditor = createAiEditor(aiOptionsEl, applyAiConfig);
+const newGameAi = createAiEditor(newGameAiEl);
 
 const SIDE_NAMES: Record<Side, string> = {
   red: "红方",
@@ -209,6 +225,11 @@ const state: GameState = {
   history: [],
   rules: { ...STANDARD_RULES },
   notationStyle: "chinese",
+  ai: {
+    red: { enabled: false, level: 4 },
+    black: { enabled: false, level: 4 },
+  },
+  thinking: null,
 };
 
 const edit: EditState = {
@@ -492,6 +513,14 @@ function updateStatus(): void {
     return;
   }
 
+  if (state.thinking) {
+    const level = state.ai[state.thinking].level;
+    statusEl.textContent = `${SIDE_NAMES[state.thinking]}思考中…（等级 ${level}）`;
+    statusEl.dataset.turn = state.thinking;
+    statusEl.dataset.state = "thinking";
+    return;
+  }
+
   if (state.winner) {
     const reasonText = state.endReason ? ` · ${END_REASONS[state.endReason]}` : "";
     statusEl.textContent = `${SIDE_NAMES[state.winner]}胜${reasonText}`;
@@ -701,6 +730,7 @@ function handleBoardHover(cell: Cell | null): void {
 }
 
 function selectPiece(cell: Cell): void {
+  if (state.thinking) return;
   const piece = state.grid[cell.row][cell.col];
   if (!piece) return;
 
@@ -743,8 +773,201 @@ function evaluatePosition(): void {
   state.endReason = null;
 }
 
-function resetGame(rules: GameRules = state.rules): void {
+// ---------- 人机对战 ----------
+
+// AI 思考前的短暂延迟，让「思考中」状态先渲染出来
+const AI_THINK_DELAY = 160;
+
+interface AiPending {
+  id: number;
+  side: Side;
+  grid: Grid;
+  rules: GameRules;
+  level: number;
+}
+
+let aiWorker: Worker | null = null;
+let aiWorkerFailed = false;
+let aiInFlight = false;
+let aiRequestId = 0;
+let aiTimer = 0;
+let aiPending: AiPending | null = null;
+
+function isAiSide(side: Side): boolean {
+  return state.ai[side].enabled;
+}
+
+// 懒创建 Worker；失败时返回 null，调用方退回主线程计算
+function getAiWorker(): Worker | null {
+  if (aiWorker) return aiWorker;
+  if (aiWorkerFailed) return null;
+  try {
+    const worker = new Worker(new URL("./ai-worker.ts", import.meta.url), {
+      type: "module",
+    });
+    worker.addEventListener("message", (event: MessageEvent<AiResponse>) => {
+      aiInFlight = false;
+      handleAiResult(event.data.id, event.data.move);
+    });
+    worker.addEventListener("error", () => {
+      aiInFlight = false;
+      aiWorker = null;
+      aiWorkerFailed = true;
+      const pending = aiPending;
+      if (!pending) return;
+      // Worker 不可用：改在主线程同步计算
+      handleAiResult(
+        pending.id,
+        findBestMove(pending.grid, pending.side, pending.rules, pending.level),
+      );
+    });
+    aiWorker = worker;
+    return worker;
+  } catch {
+    aiWorkerFailed = true;
+    return null;
+  }
+}
+
+// 取消进行中的思考（新局 / 悔棋 / 编辑 / 修改人机设置时）
+function cancelAi(): void {
+  if (aiTimer) {
+    window.clearTimeout(aiTimer);
+    aiTimer = 0;
+  }
+  aiRequestId += 1;
+  aiPending = null;
+  if (aiInFlight) {
+    aiInFlight = false;
+    aiWorker?.terminate();
+    aiWorker = null;
+    aiWorkerFailed = false;
+  }
+  state.thinking = null;
+}
+
+function startAiTurn(): void {
+  const side = state.turn;
+  state.thinking = side;
+  state.selected = null;
+  state.moves = [];
+  state.hint = null;
   clearHintTimer();
+
+  const id = aiRequestId + 1;
+  aiRequestId = id;
+  aiPending = {
+    id,
+    side,
+    // 思考期间局面不得变化，用快照交给引擎
+    grid: cloneGrid(state.grid),
+    rules: { ...state.rules },
+    level: state.ai[side].level,
+  };
+  render();
+
+  aiTimer = window.setTimeout(() => launchAiSearch(id), AI_THINK_DELAY);
+}
+
+function launchAiSearch(id: number): void {
+  aiTimer = 0;
+  const pending = aiPending;
+  if (!pending || pending.id !== id) return;
+
+  const worker = getAiWorker();
+  if (worker) {
+    aiInFlight = true;
+    const request: AiRequest = {
+      id,
+      grid: pending.grid,
+      side: pending.side,
+      rules: pending.rules,
+      level: pending.level,
+    };
+    worker.postMessage(request);
+    return;
+  }
+
+  // 无 Worker：排到下一轮事件循环计算
+  window.setTimeout(() => {
+    const current = aiPending;
+    if (!current || current.id !== id) return;
+    handleAiResult(
+      id,
+      findBestMove(current.grid, current.side, current.rules, current.level),
+    );
+  }, 0);
+}
+
+function handleAiResult(id: number, move: AiMove | null): void {
+  if (id !== aiRequestId) return;
+  const pending = aiPending;
+  aiPending = null;
+  if (!pending) return;
+  state.thinking = null;
+
+  if (edit.active || isGameOver() || state.turn !== pending.side) {
+    render();
+    return;
+  }
+
+  if (!move) {
+    // 无合法着法：交给终局判定（将死 / 困毙 / 欠行判和）
+    evaluatePosition();
+    render();
+    return;
+  }
+
+  const piece = state.grid[move.from.row][move.from.col];
+  if (!piece || piece.side !== pending.side) {
+    render();
+    return;
+  }
+
+  // 双保险：AI 着法必须是当前规则下的合法着法
+  const legal = getLegalMoves(state.grid, piece, state.rules).some(
+    (candidate) =>
+      candidate.col === move.to.col && candidate.row === move.to.row,
+  );
+  if (!legal) {
+    render();
+    return;
+  }
+
+  makeMove(move.from, move.to);
+}
+
+// 轮到 AI 且对局仍在进行时开始思考
+function maybeRunAi(): void {
+  if (edit.active || isGameOver()) return;
+  if (state.thinking) return;
+  if (!isAiSide(state.turn)) return;
+  startAiTurn();
+}
+
+// 应用人机设置（立即生效）
+function applyAiConfig(config: AiConfig): void {
+  cancelAi();
+  state.ai = {
+    red: { ...config.red },
+    black: { ...config.black },
+  };
+  render();
+  maybeRunAi();
+}
+
+function openAiDialog(): void {
+  aiSettingsEditor.render(state.ai);
+  aiDialog.returnValue = "";
+  aiDialog.showModal();
+}
+
+function resetGame(
+  rules: GameRules = state.rules,
+  ai: AiConfig = state.ai,
+): void {
+  clearHintTimer();
+  cancelAi();
   deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
@@ -760,13 +983,18 @@ function resetGame(rules: GameRules = state.rules): void {
     rules: { ...rules },
     // 记谱方式是界面偏好，重新开局时保留
     notationStyle: state.notationStyle,
+    // 人机设置同样在重新开局时保留（可在新一局对话框中修改）
+    ai: { red: { ...ai.red }, black: { ...ai.black } },
+    thinking: null,
   } satisfies GameState);
   render();
+  maybeRunAi();
 }
 
 // 新的一局：先弹出规则对话框，确认后再重置对局
 function openNewGameDialog(): void {
   newGameRules.render(state.rules);
+  newGameAi.render(state.ai);
   newGameDialog.returnValue = "";
   newGameDialog.showModal();
 }
@@ -1273,6 +1501,7 @@ function closePieceMenu(): void {
 // 进入编辑模式：记录快照，清除行棋相关状态
 function startEdit(): void {
   if (edit.active) return;
+  cancelAi();
   clearHintTimer();
   edit.snapshot = {
     grid: cloneGrid(state.grid),
@@ -1383,6 +1612,7 @@ function exitEditMode(save: boolean): void {
   }
 
   render();
+  maybeRunAi();
 }
 
 // 清空棋盘：保留双方将/帥在原位
@@ -1541,13 +1771,13 @@ function makeMove(from: Cell, to: Cell): void {
   }
 
   render();
+  maybeRunAi();
 }
 
-// 悔棋：回退最近一步（一个半回合）
-function undoMove(): void {
-  if (edit.active) return;
+// 回退一步棋；没有可悔的棋时返回 false
+function undoLastPly(): boolean {
   const record = state.history.pop();
-  if (!record) return;
+  if (!record) return false;
 
   const piece = state.grid[record.to.row][record.to.col];
   if (piece) {
@@ -1560,6 +1790,21 @@ function undoMove(): void {
   state.turn = record.side;
   state.winner = null;
   state.endReason = null;
+  return true;
+}
+
+// 悔棋：回退最近一步；人机对局时一直退到人类行棋方，
+// 避免退一步后 AI 立刻把棋走回去。
+function undoMove(): void {
+  if (edit.active) return;
+  cancelAi();
+  if (!undoLastPly()) return;
+
+  const anyHuman = !isAiSide("red") || !isAiSide("black");
+  while (anyHuman && state.history.length > 0 && isAiSide(state.turn)) {
+    undoLastPly();
+  }
+
   state.selected = null;
   state.moves = [];
   state.hint = null;
@@ -1572,6 +1817,7 @@ function undoMove(): void {
 
   state.check = isInCheck(state.grid, state.turn, state.rules);
   render();
+  maybeRunAi();
 }
 
 function handleBoardClick(event: MouseEvent): void {
@@ -1588,6 +1834,8 @@ function handleBoardClick(event: MouseEvent): void {
     return;
   }
 
+  // AI 思考中不接受棋盘操作
+  if (state.thinking) return;
   if (isGameOver()) return;
   if (!cell) {
     clearSelection();
@@ -1627,7 +1875,7 @@ function handleBoardMove(event: MouseEvent): void {
   }
 
   let cursor = "default";
-  const cell = isGameOver() ? null : cellFromEvent(event);
+  const cell = isGameOver() || state.thinking ? null : cellFromEvent(event);
   if (cell) {
     const move = state.moves.find(
       (candidate) => candidate.col === cell.col && candidate.row === cell.row,
@@ -1641,7 +1889,7 @@ function handleBoardMove(event: MouseEvent): void {
   }
   boardEl.style.cursor = cursor;
 
-  if (!isGameOver()) handleBoardHover(cell);
+  if (!isGameOver() && !state.thinking) handleBoardHover(cell);
 }
 
 function handleBoardLeave(): void {
@@ -1661,7 +1909,7 @@ function handleBoardPointerDown(event: PointerEvent): void {
   if (!piece) return;
 
   if (!edit.active) {
-    if (isGameOver() || piece.side !== state.turn) return;
+    if (isGameOver() || state.thinking || piece.side !== state.turn) return;
   }
 
   const pieceEl = piecesEl.querySelector<HTMLElement>(
@@ -1905,7 +2153,7 @@ fenConfirmBtn.addEventListener("click", handleFenConfirm);
 
 newGameDialog.addEventListener("close", () => {
   if (newGameDialog.returnValue !== "start") return;
-  resetGame(newGameRules.read());
+  resetGame(newGameRules.read(), newGameAi.read());
 });
 
 document.addEventListener("keydown", (event) => {
@@ -1922,6 +2170,7 @@ applyFont(getStoredFontId());
 setupMenuBar({
   undo: undoMove,
   newGame: openNewGameDialog,
+  aiSettings: openAiDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
   flipBoard: toggleBoardFlip,
@@ -1939,6 +2188,8 @@ if (import.meta.env.DEV) {
       startEdit,
       exitEditMode,
       toggleBoardFlip,
+      applyAiConfig,
+      cancelAi,
     },
   });
 }

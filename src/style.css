@@ -655,6 +655,29 @@ body {
   box-shadow: 0 0 10px rgba(224, 177, 99, 0.6);
 }
 
+/* AI 思考中：呼吸圆点 */
+.game__status[data-state="thinking"] {
+  color: #9fd8c7;
+}
+
+.game__status[data-state="thinking"]::before {
+  background: #63d0b2;
+  box-shadow: 0 0 10px rgba(99, 208, 178, 0.7);
+  animation: status-thinking 900ms ease-in-out infinite;
+}
+
+@keyframes status-thinking {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
+}
+
 /* 终局说明（将死 / 困毙 / 判和）：在状态栏下方另起一行 */
 .game__result {
   flex-basis: 100%;
@@ -1396,6 +1419,97 @@ body {
 .rule-option__note {
   font-size: 12px;
   color: #9aa3ad;
+}
+
+/* ---------- 人机设置 ---------- */
+
+.ai-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0;
+}
+
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ai-row__side {
+  flex: none;
+  width: 3em;
+  font-size: 14px;
+  color: #e8e2d4;
+}
+
+.ai-row__side--red {
+  color: #e2897f;
+}
+
+.ai-row__side--black {
+  color: #c3ccd6;
+}
+
+.ai-row__modes {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ai-row__mode {
+  appearance: none;
+  padding: 5px 14px;
+  border: 0;
+  background: transparent;
+  color: #c9bfa8;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-row__mode:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ai-row__mode.is-active {
+  background: #b02e26;
+  color: #ffffff;
+}
+
+.ai-row__mode:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: -2px;
+}
+
+.ai-row__level {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #e8e2d4;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ai-row__level:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-row__level:focus-visible {
+  outline: 2px solid #e0b163;
+  outline-offset: 1px;
 }
 
 .dialog__actions {

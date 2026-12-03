@@ -72,6 +72,19 @@ export type EndReason =
   | "draw"
   | "insufficient";
 
+// 一方的对战方式：人类或电脑
+export interface AiSettings {
+  enabled: boolean;
+  // 难度等级 1-10，见 src/ai.ts 的 DIFFICULTIES
+  level: number;
+}
+
+// 红黑双方各自的对战方式
+export interface AiConfig {
+  red: AiSettings;
+  black: AiSettings;
+}
+
 // 一步棋的记录，供棋谱显示与悔棋使用。
 // 记谱文本不在这里存，由 formatHistory() 回放局面后按所选记谱方式渲染。
 export interface MoveRecord {

@@ -15,6 +15,7 @@ interface FontDialogHandle {
 export interface MenuActions {
   undo?: () => void;
   newGame?: () => void;
+  aiSettings?: () => void;
   editPosition?: () => void;
   exportFen?: () => void;
   // 返回翻转后的状态，用于同步菜单勾选
@@ -170,6 +171,9 @@ export function setupMenuBar(actions: MenuActions = {}): void {
         break;
       case "new-game":
         actions.newGame?.();
+        break;
+      case "ai-settings":
+        actions.aiSettings?.();
         break;
       case "edit-position":
         actions.editPosition?.();
