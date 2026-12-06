@@ -1,0 +1,72 @@
+// 页面元素的统一入口：所有模块从这里取 DOM 引用。
+import { requireElement } from "./dom";
+
+export const boardEl = requireElement<HTMLElement>("#board");
+export const boardSideTopEl = requireElement<HTMLElement>("#board-side-top");
+export const boardSideBottomEl = requireElement<HTMLElement>(
+  "#board-side-bottom",
+);
+export const gameEl = requireElement<HTMLElement>(".game");
+export const gameMainEl = requireElement<HTMLElement>(".game__main");
+export const boardColEl = requireElement<HTMLElement>(".game__board-col");
+export const statusEl = requireElement<HTMLElement>("#status");
+export const rulesListEl = requireElement<HTMLElement>("#rules-list");
+export const movesEl = requireElement<HTMLElement>("#moves");
+export const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
+export const undoButton = requireElement<HTMLButtonElement>("#undo-button");
+export const hintButton = requireElement<HTMLButtonElement>("#hint-button");
+export const resultDetailEl = requireElement<HTMLElement>("#game-result");
+export const faviconLink = requireElement<HTMLLinkElement>("#favicon");
+
+export const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
+export const fenTitleEl = requireElement<HTMLElement>("#fen-title");
+export const fenHintEl = requireElement<HTMLElement>("#fen-hint");
+export const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
+export const fenErrorEl = requireElement<HTMLElement>("#fen-error");
+export const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
+
+export const editPanel = requireElement<HTMLElement>("#edit-panel");
+export const editPalettesEl = requireElement<HTMLElement>(
+  ".edit-panel__palettes",
+);
+export const editPaletteRed = requireElement<HTMLElement>("#edit-palette-red");
+export const editPaletteBlack = requireElement<HTMLElement>(
+  "#edit-palette-black",
+);
+export const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
+export const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
+export const editInitialBtn = requireElement<HTMLButtonElement>(
+  "#edit-initial",
+);
+export const editFlipBtn = requireElement<HTMLButtonElement>("#edit-flip");
+export const editSwapBtn = requireElement<HTMLButtonElement>("#edit-swap");
+export const boardFlipMenuItem = requireElement<HTMLElement>(
+  '[data-action="flip-board"]',
+);
+export const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
+export const editLoadFenBtn = requireElement<HTMLButtonElement>(
+  "#edit-load-fen",
+);
+export const editWarningEl = requireElement<HTMLElement>("#edit-warning");
+export const editNoticeEl = requireElement<HTMLElement>("#edit-notice");
+export const editRulesEl = requireElement<HTMLElement>("#edit-rules");
+export const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
+export const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
+export const editTurnButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-turn]"),
+);
+
+export const confirmDialog = requireElement<HTMLDialogElement>(
+  "#confirm-dialog",
+);
+export const confirmMessageEl = requireElement<HTMLElement>(
+  "#confirm-message",
+);
+export const newGameDialog = requireElement<HTMLDialogElement>(
+  "#new-game-dialog",
+);
+export const newGameRulesEl = requireElement<HTMLElement>("#new-game-rules");
+export const newGameAiEl = requireElement<HTMLElement>("#new-game-ai");
+export const aiDialog = requireElement<HTMLDialogElement>("#ai-dialog");
+export const aiOptionsEl = requireElement<HTMLElement>("#ai-options");
+export const hintLevelEl = requireElement<HTMLElement>("#ai-hint");
