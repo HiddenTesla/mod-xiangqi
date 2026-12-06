@@ -1,5 +1,6 @@
 // 编辑局面的合法性检查：硬性错误（禁止完成）与「非标局面」提示。
 import { COLS, ROWS, createInitialPosition, createPiece } from "./board";
+import { PIECE_ID_PREFIX } from "./constants";
 import {
   createGrid,
   isInCheck,
@@ -152,14 +153,16 @@ export function getSoftIssues(): string[] {
     for (const { type, limit } of SOFT_LIMITS) {
       const count = counts[side][type] ?? 0;
       if (count <= limit) continue;
-      const { label } = createPiece(side, type, 0, 0, "soft");
+      const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.soft);
       issues.push(`${SIDE_NAMES[side]}${label}超过 ${limit} 个`);
     }
 
-    const advisorLabel = createPiece(side, "advisor", 0, 0, "soft").label;
-    const elephantLabel = createPiece(side, "elephant", 0, 0, "soft").label;
-    const soldierLabel = createPiece(side, "soldier", 0, 0, "soft").label;
-    const generalLabel = createPiece(side, "general", 0, 0, "soft").label;
+    const labelOf = (type: PieceType): string =>
+      createPiece(side, type, 0, 0, PIECE_ID_PREFIX.soft).label;
+    const advisorLabel = labelOf("advisor");
+    const elephantLabel = labelOf("elephant");
+    const soldierLabel = labelOf("soldier");
+    const generalLabel = labelOf("general");
 
     if (misplacedGeneral[side]) {
       issues.push(`${SIDE_NAMES[side]}${generalLabel}不在九宫内`);

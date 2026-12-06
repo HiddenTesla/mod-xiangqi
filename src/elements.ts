@@ -1,4 +1,5 @@
 // 页面元素的统一入口：所有模块从这里取 DOM 引用。
+import { SELECTOR } from "./constants";
 import { requireElement } from "./dom";
 
 export const boardEl = requireElement<HTMLElement>("#board");
@@ -41,7 +42,7 @@ export const editInitialBtn = requireElement<HTMLButtonElement>(
 export const editFlipBtn = requireElement<HTMLButtonElement>("#edit-flip");
 export const editSwapBtn = requireElement<HTMLButtonElement>("#edit-swap");
 export const boardFlipMenuItem = requireElement<HTMLElement>(
-  '[data-action="flip-board"]',
+  SELECTOR.flipBoardItem,
 );
 export const editFenInput = requireElement<HTMLInputElement>("#edit-fen");
 export const editLoadFenBtn = requireElement<HTMLButtonElement>(
@@ -53,7 +54,7 @@ export const editRulesEl = requireElement<HTMLElement>("#edit-rules");
 export const editCancelBtn = requireElement<HTMLButtonElement>("#edit-cancel");
 export const editDoneBtn = requireElement<HTMLButtonElement>("#edit-done");
 export const editTurnButtons = Array.from(
-  document.querySelectorAll<HTMLButtonElement>("[data-edit-turn]"),
+  document.querySelectorAll<HTMLButtonElement>(SELECTOR.editTurn),
 );
 
 export const confirmDialog = requireElement<HTMLDialogElement>(

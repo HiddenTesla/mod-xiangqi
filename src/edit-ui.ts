@@ -1,5 +1,6 @@
 // 编辑面板的视图层：棋盒画笔、校验提示与规则编辑器。
 import { createPiece } from "./board";
+import { PIECE_ID_PREFIX } from "./constants";
 import {
   editDoneBtn,
   editEraseBtn,
@@ -50,7 +51,7 @@ export function setupEditPalette(): void {
 
   for (const side of ["red", "black"] as const) {
     for (const type of EDIT_TYPES) {
-      const { label } = createPiece(side, type, 0, 0, "palette");
+      const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.palette);
       const button = document.createElement("button");
       button.type = "button";
       button.className = `edit-piece edit-piece--${side}`;

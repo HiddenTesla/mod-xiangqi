@@ -1,3 +1,4 @@
+import { MENU_ACTION, SELECTOR } from "./constants";
 import { requireElement } from "./dom";
 import {
   DEFAULT_FONT_ID,
@@ -111,7 +112,7 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   }
 
   const submenus: Submenu[] = Array.from(
-    menubar.querySelectorAll<HTMLElement>("[data-submenu]"),
+    menubar.querySelectorAll<HTMLElement>(SELECTOR.submenu),
   ).flatMap((trigger) => {
     const id = trigger.getAttribute("aria-controls") ?? "";
     const submenu = id ? document.getElementById(id) : null;
@@ -223,46 +224,46 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   menubar.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const actionEl = target.closest<HTMLElement>("[data-action]");
+    const actionEl = target.closest<HTMLElement>(SELECTOR.actionItem);
     if (!actionEl) return;
     closeMenus();
 
     const action = actionEl.dataset.action;
     switch (action) {
-      case "open-font-dialog":
+      case MENU_ACTION.openFontDialog:
         fontDialog.open();
         break;
-      case "reset-font":
+      case MENU_ACTION.resetFont:
         fontDialog.setFont(DEFAULT_FONT_ID);
         break;
-      case "undo":
+      case MENU_ACTION.undo:
         actions.undo?.();
         break;
-      case "new-game":
+      case MENU_ACTION.newGame:
         actions.newGame?.();
         break;
-      case "ai-settings":
+      case MENU_ACTION.aiSettings:
         actions.aiSettings?.();
         break;
-      case "edit-position":
+      case MENU_ACTION.editPosition:
         actions.editPosition?.();
         break;
-      case "export-fen":
+      case MENU_ACTION.exportFen:
         actions.exportFen?.();
         break;
-      case "flip-board": {
+      case MENU_ACTION.flipBoard: {
         const flipped = actions.flipBoard?.();
         if (typeof flipped === "boolean") {
           actionEl.setAttribute("aria-checked", String(flipped));
         }
         break;
       }
-      case "move-animation": {
+      case MENU_ACTION.moveAnimation: {
         const level = Number(actionEl.dataset.level);
         if (Number.isInteger(level)) actions.setMoveAnimation?.(level);
         break;
       }
-      case "toggle-sound": {
+      case MENU_ACTION.toggleSound: {
         const enabled = actions.toggleSound?.();
         if (typeof enabled === "boolean") {
           actionEl.setAttribute("aria-checked", String(enabled));

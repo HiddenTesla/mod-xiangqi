@@ -1,5 +1,6 @@
 // 棋盘渲染层：棋盘 SVG、落子标记、棋子与特效环。
 import { createBoardSvg } from "./board";
+import { pieceByIdSelector } from "./constants";
 import { boardFlipMenuItem, boardEl } from "./elements";
 import { displayX, displayY } from "./geometry";
 import { applyMoveAnimation } from "./move-animation";
@@ -49,7 +50,7 @@ export function setupBoard(): void {
 
 // 棋拖曳时需要按 id 找棋子元素
 export function findPieceEl(pieceId: string): HTMLElement | null {
-  return piecesEl.querySelector<HTMLElement>(`[data-piece-id="${pieceId}"]`);
+  return piecesEl.querySelector<HTMLElement>(pieceByIdSelector(pieceId));
 }
 
 // 拖曳落点框所在的层

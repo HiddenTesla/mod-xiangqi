@@ -2,6 +2,7 @@
 import { cancelAi, cancelHint, maybeRunAi } from "./ai-turn";
 import { COLS, ROWS, createInitialPosition, createPiece } from "./board";
 import { toggleBoardFlip } from "./board-view";
+import { PIECE_ID_PREFIX } from "./constants";
 import { EDIT_TYPES, setupEditPalette, syncEditBrush } from "./edit-ui";
 import { getEditIssues, needsConfirmBeforeReset } from "./edit-validation";
 import {
@@ -59,7 +60,7 @@ export function editCell(cell: Cell, forceErase = false): void {
       brush.type,
       cell.col,
       cell.row,
-      `edit-${++editPieceSeq}`,
+      `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
     );
   }
   render();
@@ -76,7 +77,7 @@ export function placeEditPiece(
     type,
     cell.col,
     cell.row,
-    `edit-${++editPieceSeq}`,
+    `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
   );
   render();
 }
@@ -151,7 +152,7 @@ export function setupPieceMenu(): void {
     const row = document.createElement("div");
     row.className = `piece-menu__row piece-menu__row--${side}`;
     for (const type of EDIT_TYPES) {
-      const { label } = createPiece(side, type, 0, 0, "menu");
+      const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.menu);
       const button = document.createElement("button");
       button.type = "button";
       button.className = `edit-piece edit-piece--${side}`;
@@ -384,14 +385,14 @@ async function clearBoard(): Promise<void> {
     "general",
     centerCol,
     0,
-    `edit-${++editPieceSeq}`,
+    `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
   );
   state.grid[ROWS - 1][centerCol] = createPiece(
     "red",
     "general",
     centerCol,
     ROWS - 1,
-    `edit-${++editPieceSeq}`,
+    `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
   );
   render();
 }
