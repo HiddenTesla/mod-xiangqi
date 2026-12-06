@@ -19,7 +19,7 @@ import {
   state,
 } from "./store";
 import type { Side } from "./types";
-import { SIDE_BLACK, SIDE_RED } from "./types";
+import { END_DRAW, END_INSUFFICIENT, SIDE_BLACK, SIDE_RED } from "./types";
 
 export function updateStatus(): void {
   if (edit.active) {
@@ -45,7 +45,7 @@ export function updateStatus(): void {
     return;
   }
 
-  if (state.endReason === "draw" || state.endReason === "insufficient") {
+  if (state.endReason === END_DRAW || state.endReason === END_INSUFFICIENT) {
     statusEl.textContent = `和棋 · ${END_REASONS[state.endReason]}`;
     statusEl.dataset.turn = "draw";
     statusEl.dataset.state = "over";
@@ -152,7 +152,7 @@ export function evaluatePosition(): void {
   if (result.status === "draw") {
     state.winner = null;
     state.endReason =
-      result.reason === "insufficient" ? "insufficient" : "draw";
+      result.reason === END_INSUFFICIENT ? END_INSUFFICIENT : END_DRAW;
     return;
   }
 

@@ -8,6 +8,8 @@ import {
   PIECE_GENERAL,
   PIECE_HORSE,
   PIECE_SOLDIER,
+  END_INSUFFICIENT,
+  END_STALEMATE,
 } from "./types";
 import type {
   Attacker,
@@ -530,7 +532,7 @@ export function getGameStatus(
         status: "draw",
         winner: null,
         loser: null,
-        reason: "insufficient",
+        reason: END_INSUFFICIENT,
       };
     }
     return { status: check ? "check" : "playing", winner: null, loser: null };
@@ -538,7 +540,12 @@ export function getGameStatus(
 
   // 自定义规则：黑方欠行时不判负，而是和棋
   if (!check && side === SIDE_BLACK && rules.blackStalemateDraw) {
-    return { status: "draw", winner: null, loser: null, reason: "stalemate" };
+    return {
+      status: "draw",
+      winner: null,
+      loser: null,
+      reason: END_STALEMATE,
+    };
   }
 
   // 无子可动即判负：被将军是将死，未被将军是困毙（标准规则下象棋无和棋）

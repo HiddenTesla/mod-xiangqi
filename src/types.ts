@@ -75,8 +75,23 @@ export interface GameRules {
   blackFacingAllowed: boolean;
 }
 
+// 终局原因
+export const END_CAPTURE      = "capture";
+export const END_CHECKMATE    = "checkmate";
+export const END_STALEMATE    = "stalemate";
+export const END_DRAW         = "draw";
+export const END_INSUFFICIENT = "insufficient";
+
+export const END_REASON_VALUES = [
+  END_CAPTURE,
+  END_CHECKMATE,
+  END_STALEMATE,
+  END_DRAW,
+  END_INSUFFICIENT,
+] as const;
+
 // 和棋原因：欠行判和 / 双方子力不足
-export type DrawReason = "stalemate" | "insufficient";
+export type DrawReason = typeof END_STALEMATE | typeof END_INSUFFICIENT;
 
 // 前两种表示对局继续，draw 为和棋（reason 说明和棋原因），后两种表示一方判负
 export type GameStatus =
@@ -84,12 +99,7 @@ export type GameStatus =
   | { status: "draw"; winner: null; loser: null; reason: DrawReason }
   | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
 
-export type EndReason =
-  | "capture"
-  | "checkmate"
-  | "stalemate"
-  | "draw"
-  | "insufficient";
+export type EndReason = (typeof END_REASON_VALUES)[number];
 
 // 一方的对战方式：人类或电脑
 export interface AiSettings {

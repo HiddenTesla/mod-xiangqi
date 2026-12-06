@@ -15,7 +15,7 @@ import {
   terminalEffectShown,
 } from "./store";
 import type { MoveHint, Piece } from "./types";
-import { PIECE_GENERAL } from "./types";
+import { END_CHECKMATE, END_DRAW, END_STALEMATE, PIECE_GENERAL } from "./types";
 import { closePieceMenu } from "./edit-mode";
 
 let markersEl: HTMLElement;
@@ -84,16 +84,16 @@ export function createPieceEl(piece: Piece): HTMLElement {
   // 将杀：败方将/帥用红叉锁死，替代普通照将的呼吸红圈
   const matedGeneral =
     piece.type === PIECE_GENERAL &&
-    state.endReason === "checkmate" &&
+    state.endReason === END_CHECKMATE &&
     state.winner !== null &&
     piece.side !== state.winner;
   // 欠行/困毙：败方将/帥罩上灰网（判和时用冷蓝灰）
   const stalematedGeneral =
     piece.type === PIECE_GENERAL &&
-    ((state.endReason === "stalemate" &&
+    ((state.endReason === END_STALEMATE &&
       state.winner !== null &&
       piece.side !== state.winner) ||
-      (state.endReason === "draw" && piece.side === state.turn));
+      (state.endReason === END_DRAW && piece.side === state.turn));
   if (matedGeneral) {
     el.classList.add("piece--mated");
     // 只在首次渲染时播一次锁死动画，翻转/重绘保持静态
@@ -101,7 +101,7 @@ export function createPieceEl(piece: Piece): HTMLElement {
     else markTerminalEffectShown();
   } else if (stalematedGeneral) {
     el.classList.add("piece--stalemated");
-    if (state.endReason === "draw") {
+    if (state.endReason === END_DRAW) {
       el.classList.add("piece--stalemated--draw");
     }
     if (terminalEffectShown) el.classList.add("piece--stalemated--static");

@@ -11,7 +11,7 @@ import { render } from "./render";
 import { isInCheck, otherSide } from "./rules";
 import { evaluatePosition } from "./status";
 import { edit, resetTerminalEffect, state } from "./store";
-import { SIDE_BLACK, SIDE_RED, PIECE_GENERAL } from "./types";
+import { SIDE_BLACK, SIDE_RED, PIECE_GENERAL, END_CAPTURE } from "./types";
 import type { Cell } from "./types";
 
 export function makeMove(from: Cell, to: Cell): void {
@@ -50,7 +50,7 @@ export function makeMove(from: Cell, to: Cell): void {
   if (captured && captured.type === PIECE_GENERAL) {
     // 正常对局中不会出现，作为兜底
     state.winner = piece.side;
-    state.endReason = "capture";
+    state.endReason = END_CAPTURE;
   } else {
     evaluatePosition();
   }
