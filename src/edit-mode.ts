@@ -3,7 +3,7 @@ import { cancelAi, cancelHint, maybeRunAi } from "./ai-turn";
 import { COLS, ROWS, createInitialPosition, createPiece } from "./board";
 import { toggleBoardFlip } from "./board-view";
 import { ARIA, PIECE_ID_PREFIX } from "./constants";
-import { EDIT_TYPES, setupEditPalette, syncEditBrush } from "./edit-ui";
+import { setupEditPalette, syncEditBrush } from "./edit-ui";
 import { getEditIssues, needsConfirmBeforeReset } from "./edit-validation";
 import {
   boardColEl,
@@ -44,6 +44,7 @@ import {
   SIDE_NAMES,
   state,
 } from "./store";
+import { PIECE_GENERAL, PIECE_TYPES, SIDE_BLACK, SIDE_RED } from "./types";
 import type { Cell, Grid, PieceType, Side } from "./types";
 
 let editPieceSeq = 0;
@@ -110,7 +111,7 @@ export function setupEditPanel(): void {
     option.addEventListener("click", () => {
       if (!edit.active) return;
       const side = option.dataset.editTurn;
-      if (side !== "red" && side !== "black") return;
+      if (side !== SIDE_RED && side !== SIDE_BLACK) return;
       state.turn = side;
       render();
     });
@@ -148,10 +149,10 @@ export function setupPieceMenu(): void {
   menu.addEventListener("contextmenu", (event) => event.preventDefault());
 
   // 黑方在上、红方在下，与棋盘/棋盒顺序一致（翻转时由 CSS 反转）
-  for (const side of ["black", "red"] as const) {
+  for (const side of [SIDE_BLACK, SIDE_RED] as const) {
     const row = document.createElement("div");
     row.className = `piece-menu__row piece-menu__row--${side}`;
-    for (const type of EDIT_TYPES) {
+    for (const type of PIECE_TYPES) {
       const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.menu);
       const button = document.createElement("button");
       button.type = "button";
@@ -381,15 +382,15 @@ async function clearBoard(): Promise<void> {
   for (const row of state.grid) row.fill(null);
   const centerCol = 4;
   state.grid[0][centerCol] = createPiece(
-    "black",
-    "general",
+    SIDE_BLACK,
+    PIECE_GENERAL,
     centerCol,
     0,
     `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
   );
   state.grid[ROWS - 1][centerCol] = createPiece(
-    "red",
-    "general",
+    SIDE_RED,
+    PIECE_GENERAL,
     centerCol,
     ROWS - 1,
     `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,

@@ -19,6 +19,7 @@ import {
   state,
 } from "./store";
 import type { Side } from "./types";
+import { SIDE_BLACK, SIDE_RED } from "./types";
 
 export function updateStatus(): void {
   if (edit.active) {
@@ -110,15 +111,15 @@ export function syncRulesPanel(): void {
 
 // 棋盘上下两端的红黑标识：翻转视角时对调，避免靠将/帥位置猜测朝向
 export function syncSideLabels(): void {
-  setSideLabel(boardSideTopEl, boardFlipped ? "red" : "black");
-  setSideLabel(boardSideBottomEl, boardFlipped ? "black" : "red");
+  setSideLabel(boardSideTopEl, boardFlipped ? SIDE_RED : SIDE_BLACK);
+  setSideLabel(boardSideBottomEl, boardFlipped ? SIDE_BLACK : SIDE_RED);
 }
 
 // 棋盘上下标识：红黑位置随翻转对调，并同步该侧的人类/AI 切换
 function setSideLabel(el: HTMLElement, side: Side): void {
   el.dataset.side = side;
-  el.classList.toggle("board-side--red", side === "red");
-  el.classList.toggle("board-side--black", side === "black");
+  el.classList.toggle("board-side--red", side === SIDE_RED);
+  el.classList.toggle("board-side--black", side === SIDE_BLACK);
 
   const nameEl = el.querySelector<HTMLElement>(".board-side__name");
   if (nameEl) nameEl.textContent = SIDE_NAMES[side];

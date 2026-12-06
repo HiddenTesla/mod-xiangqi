@@ -8,8 +8,17 @@ import {
   otherSide,
 } from "./rules";
 import { SIDE_NAMES, state } from "./store";
+import { SIDES, SIDE_RED } from "./types";
+import {
+  PIECE_ADVISOR,
+  PIECE_CANNON,
+  PIECE_CHARIOT,
+  PIECE_ELEPHANT,
+  PIECE_GENERAL,
+  PIECE_HORSE,
+  PIECE_SOLDIER,
+} from "./types";
 import type { Grid, PieceType, Side } from "./types";
-
 // 编辑局面的合法性提示：将/帥数量与「先行方不能照将对方」
 export function getEditIssues(): string[] {
   const issues: string[] = [];
@@ -18,8 +27,8 @@ export function getEditIssues(): string[] {
   let blackGenerals = 0;
   for (const row of state.grid) {
     for (const piece of row) {
-      if (piece?.type !== "general") continue;
-      if (piece.side === "red") redGenerals += 1;
+      if (piece?.type !== PIECE_GENERAL) continue;
+      if (piece.side === SIDE_RED) redGenerals += 1;
       else blackGenerals += 1;
     }
   }
@@ -37,12 +46,12 @@ export function getEditIssues(): string[] {
 // ---------- soft 检查：子力数量与仕相/兵卒位置（仅提示非标，不阻止完成） ----------
 
 const SOFT_LIMITS: { type: PieceType; limit: number }[] = [
-  { type: "advisor", limit: 2 },
-  { type: "elephant", limit: 2 },
-  { type: "horse", limit: 2 },
-  { type: "chariot", limit: 2 },
-  { type: "cannon", limit: 2 },
-  { type: "soldier", limit: 5 },
+  { type: PIECE_ADVISOR, limit: 2 },
+  { type: PIECE_ELEPHANT, limit: 2 },
+  { type: PIECE_HORSE, limit: 2 },
+  { type: PIECE_CHARIOT, limit: 2 },
+  { type: PIECE_CANNON, limit: 2 },
+  { type: PIECE_SOLDIER, limit: 5 },
 ];
 
 type Point = readonly [row: number, col: number];
@@ -76,7 +85,7 @@ function isOnPoint(
 // 将/帥只能在己方九宫内（红 row 7-9，黑 row 0-2；列 3-5）
 function isInPalace(side: Side, row: number, col: number): boolean {
   if (col < 3 || col > 5) return false;
-  return side === "red" ? row >= 7 : row <= 2;
+  return side === SIDE_RED ? row >= 7 : row <= 2;
 }
 
 // 兵/卒在己方半场只能位于奇数列（第 1/3/5/7/9 列，对应 0 基偶数列）
@@ -112,25 +121,25 @@ export function getSoftIssues(): string[] {
       counts[side][type] = (counts[side][type] ?? 0) + 1;
 
       switch (type) {
-        case "general":
+        case PIECE_GENERAL:
           if (!isInPalace(side, row, col)) misplacedGeneral[side] = true;
           break;
-        case "advisor":
+        case PIECE_ADVISOR:
           if (!isOnPoint(ADVISOR_POINTS[side], row, col)) {
             misplacedAdvisor[side] = true;
           }
           break;
-        case "elephant":
+        case PIECE_ELEPHANT:
           if (!isStandardElephantPoint(side, row, col)) {
             misplacedElephant[side] = true;
           }
           break;
-        case "soldier": {
+        case PIECE_SOLDIER: {
           // 红方己方半场为 row 5-9，黑方为 row 0-4
-          const inOwnHalf = side === "red" ? row >= 5 : row <= 4;
+          const inOwnHalf = side === SIDE_RED ? row >= 5 : row <= 4;
           if (!inOwnHalf) break;
           // 靠近底线的三行：红 row 7-9，黑 row 0-2（兵/卒不可能后退到这里）
-          if (side === "red" ? row >= 7 : row <= 2) {
+          if (side === SIDE_RED ? row >= 7 : row <= 2) {
             nearBaselineSoldiers[side] = true;
           }
           if (!isSoldierFile(col)) {
@@ -149,7 +158,7 @@ export function getSoftIssues(): string[] {
     }
   }
 
-  for (const side of ["red", "black"] as const) {
+  for (const side of SIDES) {
     for (const { type, limit } of SOFT_LIMITS) {
       const count = counts[side][type] ?? 0;
       if (count <= limit) continue;
@@ -159,10 +168,10 @@ export function getSoftIssues(): string[] {
 
     const labelOf = (type: PieceType): string =>
       createPiece(side, type, 0, 0, PIECE_ID_PREFIX.soft).label;
-    const advisorLabel = labelOf("advisor");
-    const elephantLabel = labelOf("elephant");
-    const soldierLabel = labelOf("soldier");
-    const generalLabel = labelOf("general");
+    const advisorLabel = labelOf(PIECE_ADVISOR);
+    const elephantLabel = labelOf(PIECE_ELEPHANT);
+    const soldierLabel = labelOf(PIECE_SOLDIER);
+    const generalLabel = labelOf(PIECE_GENERAL);
 
     if (misplacedGeneral[side]) {
       issues.push(`${SIDE_NAMES[side]}${generalLabel}不在九宫内`);

@@ -1,5 +1,14 @@
 // 走法生成与局面判定。
 import { COLS, ROWS } from "./board";
+import { SIDE_BLACK, SIDE_RED, SIDES } from "./types";
+import {
+  PIECE_CANNON,
+  PIECE_CHARIOT,
+  PIECE_ELEPHANT,
+  PIECE_GENERAL,
+  PIECE_HORSE,
+  PIECE_SOLDIER,
+} from "./types";
 import type {
   Attacker,
   Cell,
@@ -75,11 +84,11 @@ export function isInside(col: number, row: number): boolean {
 
 function isPalace(side: Side, col: number, row: number): boolean {
   if (col < 3 || col > 5) return false;
-  return side === "red" ? row >= 7 && row <= 9 : row >= 0 && row <= 2;
+  return side === SIDE_RED ? row >= 7 && row <= 9 : row >= 0 && row <= 2;
 }
 
 function isOwnHalf(side: Side, row: number): boolean {
-  return side === "red" ? row >= 5 : row <= 4;
+  return side === SIDE_RED ? row >= 5 : row <= 4;
 }
 
 function isEnemy(piece: Piece, target: Piece | null): boolean {
@@ -119,7 +128,7 @@ function chariotMoves(grid: Grid, piece: Piece): Move[] {
 function horseMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
   const moves: Move[] = [];
   // 自定义规则：黑马可以忽略马腿（但目标格仍需在盘内）
-  const ignoreLeg = piece.side === "black" && rules.blackHorseFree;
+  const ignoreLeg = piece.side === SIDE_BLACK && rules.blackHorseFree;
 
   for (const step of HORSE_STEPS) {
     const col = piece.col + step.dx;
@@ -186,14 +195,14 @@ function generalMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
   // 白脸将：同一列且中间无子时可直接吃对方将
   // 自定义规则下：黑方的将/帥走法保留（使黑方走成见面时能照将），
   // 红方的飞将走法取消——红方不能用将/帥去「吃」黑将，只能垫子或逃帅解将。
-  if (rules.blackFacingAllowed && piece.side === "red") return moves;
+  if (rules.blackFacingAllowed && piece.side === SIDE_RED) return moves;
 
   for (const dy of [1, -1]) {
     let row = piece.row + dy;
     while (isInside(piece.col, row)) {
       const target = grid[row][piece.col];
       if (target) {
-        if (target.type === "general" && target.side !== piece.side) {
+        if (target.type === PIECE_GENERAL && target.side !== piece.side) {
           moves.push({ col: piece.col, row, capture: true });
         }
         break;
@@ -236,11 +245,11 @@ function cannonMoves(grid: Grid, piece: Piece): Move[] {
 
 function soldierMoves(grid: Grid, piece: Piece): Move[] {
   const moves: Move[] = [];
-  const forward = piece.side === "red" ? -1 : 1;
+  const forward = piece.side === SIDE_RED ? -1 : 1;
   const steps: [number, number][] = [[0, forward]];
 
   // 过河后可以左右移动
-  const crossedRiver = piece.side === "red" ? piece.row <= 4 : piece.row >= 5;
+  const crossedRiver = piece.side === SIDE_RED ? piece.row <= 4 : piece.row >= 5;
   if (crossedRiver) steps.push([1, 0], [-1, 0]);
 
   for (const [dx, dy] of steps) {
@@ -275,14 +284,14 @@ export function getMoves(
 }
 
 export function otherSide(side: Side): Side {
-  return side === "red" ? "black" : "red";
+  return side === SIDE_RED ? SIDE_BLACK : SIDE_RED;
 }
 
 export function findGeneral(grid: Grid, side: Side): Piece | null {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
-      if (piece && piece.side === side && piece.type === "general") {
+      if (piece && piece.side === side && piece.type === PIECE_GENERAL) {
         return piece;
       }
     }
@@ -428,26 +437,28 @@ export function hasInsufficientMaterial(grid: Grid): boolean {
   }
 
   const countGenerals = (side: Side): number =>
-    bySide[side].filter((piece) => piece.type === "general").length;
+    bySide[side].filter((piece) => piece.type === PIECE_GENERAL).length;
 
   // 双方都必须有将/帥
-  if (countGenerals("red") === 0 || countGenerals("black") === 0) return false;
+  if (countGenerals(SIDE_RED) === 0 || countGenerals(SIDE_BLACK) === 0) {
+    return false;
+  }
 
   // 单炮方：无车马兵仕，恰好一门炮；相须在标准象位
   const isCannonSide = (pieces: Piece[]): boolean => {
-    if (pieces.filter((piece) => piece.type === "cannon").length !== 1) {
+    if (pieces.filter((piece) => piece.type === PIECE_CANNON).length !== 1) {
       return false;
     }
     const hasOther = pieces.some(
       (piece) =>
-        piece.type !== "general" &&
-        piece.type !== "cannon" &&
-        piece.type !== "elephant",
+        piece.type !== PIECE_GENERAL &&
+        piece.type !== PIECE_CANNON &&
+        piece.type !== PIECE_ELEPHANT,
     );
     if (hasOther) return false;
     return !pieces.some(
       (piece) =>
-        piece.type === "elephant" &&
+        piece.type === PIECE_ELEPHANT &&
         !isStandardElephantPoint(piece.side, piece.row, piece.col),
     );
   };
@@ -457,20 +468,23 @@ export function hasInsufficientMaterial(grid: Grid): boolean {
     pieces: Piece[],
     side: Side,
   ): boolean => {
-    const baseline = side === "red" ? 0 : ROWS - 1;
+    const baseline = side === SIDE_RED ? 0 : ROWS - 1;
     if (
-      pieces.some((piece) => piece.type !== "general" && piece.type !== "soldier")
+      pieces.some(
+        (piece) =>
+          piece.type !== PIECE_GENERAL && piece.type !== PIECE_SOLDIER,
+      )
     ) {
       return false;
     }
     return !pieces.some(
-      (piece) => piece.type === "soldier" && piece.row !== baseline,
+      (piece) => piece.type === PIECE_SOLDIER && piece.row !== baseline,
     );
   };
 
   // 情况 2 / 3：单炮对单将（可含底兵）
-  if (countGenerals("red") === 1 && countGenerals("black") === 1) {
-    for (const side of ["red", "black"] as const) {
+  if (countGenerals(SIDE_RED) === 1 && countGenerals(SIDE_BLACK) === 1) {
+    for (const side of SIDES) {
       const other = otherSide(side);
       if (
         isCannonSide(bySide[side]) &&
@@ -482,18 +496,18 @@ export function hasInsufficientMaterial(grid: Grid): boolean {
   }
 
   // 情况 1：双方均无车/马/炮；兵/卒只能是底兵
-  for (const side of ["red", "black"] as const) {
+  for (const side of SIDES) {
     for (const piece of bySide[side]) {
       if (
-        piece.type === "chariot" ||
-        piece.type === "horse" ||
-        piece.type === "cannon"
+        piece.type === PIECE_CHARIOT ||
+        piece.type === PIECE_HORSE ||
+        piece.type === PIECE_CANNON
       ) {
         return false;
       }
       // 红兵底线在第 0 行，黑卒底线在第 ROWS-1 行；其它位置的兵仍有杀伤力
-      if (piece.type === "soldier") {
-        const baseline = piece.side === "red" ? 0 : ROWS - 1;
+      if (piece.type === PIECE_SOLDIER) {
+        const baseline = piece.side === SIDE_RED ? 0 : ROWS - 1;
         if (piece.row !== baseline) return false;
       }
     }
@@ -523,7 +537,7 @@ export function getGameStatus(
   }
 
   // 自定义规则：黑方欠行时不判负，而是和棋
-  if (!check && side === "black" && rules.blackStalemateDraw) {
+  if (!check && side === SIDE_BLACK && rules.blackStalemateDraw) {
     return { status: "draw", winner: null, loser: null, reason: "stalemate" };
   }
 

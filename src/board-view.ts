@@ -15,6 +15,7 @@ import {
   terminalEffectShown,
 } from "./store";
 import type { MoveHint, Piece } from "./types";
+import { PIECE_GENERAL } from "./types";
 import { closePieceMenu } from "./edit-mode";
 
 let markersEl: HTMLElement;
@@ -82,13 +83,13 @@ export function createPieceEl(piece: Piece): HTMLElement {
   }
   // 将杀：败方将/帥用红叉锁死，替代普通照将的呼吸红圈
   const matedGeneral =
-    piece.type === "general" &&
+    piece.type === PIECE_GENERAL &&
     state.endReason === "checkmate" &&
     state.winner !== null &&
     piece.side !== state.winner;
   // 欠行/困毙：败方将/帥罩上灰网（判和时用冷蓝灰）
   const stalematedGeneral =
-    piece.type === "general" &&
+    piece.type === PIECE_GENERAL &&
     ((state.endReason === "stalemate" &&
       state.winner !== null &&
       piece.side !== state.winner) ||
@@ -106,7 +107,7 @@ export function createPieceEl(piece: Piece): HTMLElement {
     if (terminalEffectShown) el.classList.add("piece--stalemated--static");
     else markTerminalEffectShown();
   } else if (
-    piece.type === "general" &&
+    piece.type === PIECE_GENERAL &&
     piece.side === state.turn &&
     state.check
   ) {

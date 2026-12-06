@@ -2,6 +2,7 @@
 // 新的一局对话框与「人机设置」对话框共用此实现（与 rules-ui.ts 同构）。
 import { DIFFICULTIES } from "./ai";
 import { ARIA, CLASS_NAME } from "./constants";
+import { SIDES } from "./types";
 import type { AiConfig, AiSettings, Side } from "./types";
 
 export interface AiEditor {
@@ -44,7 +45,7 @@ export function createAiEditor(
   };
 
   const sync = (): void => {
-    for (const side of ["red", "black"] as const) {
+    for (const side of SIDES) {
       const row = rows.get(side);
       const settings = config[side];
       if (!row) continue;
@@ -58,7 +59,7 @@ export function createAiEditor(
     }
   };
 
-  const rowEls = (["red", "black"] as const).map((side) => {
+  const rowEls = SIDES.map((side) => {
     const rowEl = document.createElement("div");
     rowEl.className = "ai-row";
     rowEl.dataset.side = side;

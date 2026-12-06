@@ -62,6 +62,7 @@ import {
 import { unlockAudio } from "./sound";
 import { evaluatePosition } from "./status";
 import { edit, state } from "./store";
+import { SIDE_BLACK, SIDE_RED } from "./types";
 
 // 切换记谱方式：只影响显示，历史记录里不存文本
 function setNotationStyle(style: NotationStyle): void {
@@ -116,7 +117,7 @@ for (const el of [boardSideTopEl, boardSideBottomEl]) {
     const button = target.closest<HTMLElement>(".board-side__mode");
     if (!button) return;
     const side = el.dataset.side;
-    if (side !== "red" && side !== "black") return;
+    if (side !== SIDE_RED && side !== SIDE_BLACK) return;
     setSideAi(side, button.dataset.aiMode === "ai");
   });
 }

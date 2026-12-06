@@ -11,6 +11,7 @@ import { render } from "./render";
 import { isInCheck, otherSide } from "./rules";
 import { evaluatePosition } from "./status";
 import { edit, resetTerminalEffect, state } from "./store";
+import { SIDE_BLACK, SIDE_RED, PIECE_GENERAL } from "./types";
 import type { Cell } from "./types";
 
 export function makeMove(from: Cell, to: Cell): void {
@@ -46,7 +47,7 @@ export function makeMove(from: Cell, to: Cell): void {
   clearHintTimer();
   state.turn = otherSide(state.turn);
 
-  if (captured && captured.type === "general") {
+  if (captured && captured.type === PIECE_GENERAL) {
     // 正常对局中不会出现，作为兜底
     state.winner = piece.side;
     state.endReason = "capture";
@@ -88,7 +89,7 @@ export function undoMove(): void {
   resetTerminalEffect();
   if (!undoLastPly()) return;
 
-  const anyHuman = !isAiSide("red") || !isAiSide("black");
+  const anyHuman = !isAiSide(SIDE_RED) || !isAiSide(SIDE_BLACK);
   while (anyHuman && state.history.length > 0 && isAiSide(state.turn)) {
     undoLastPly();
   }

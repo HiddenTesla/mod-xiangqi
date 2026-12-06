@@ -11,6 +11,7 @@ import { createGrid } from "./rules";
 import { createRulesEditor } from "./rules-ui";
 import { resetTerminalEffect, state } from "./store";
 import type { GameState } from "./store";
+import { SIDE_RED } from "./types";
 import type { AiConfig, GameRules } from "./types";
 
 // 新一局对话框与编辑面板共用同一套规则渲染/读取逻辑
@@ -29,7 +30,7 @@ export function resetGame(
   deactivateEdit();
   Object.assign(state, {
     grid: createGrid(createInitialPosition()),
-    turn: "red",
+    turn: SIDE_RED,
     selected: null,
     moves: [],
     lastMove: null,

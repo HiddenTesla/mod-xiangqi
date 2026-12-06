@@ -20,17 +20,8 @@ import { render } from "./render";
 import { createRulesEditor } from "./rules-ui";
 import { SIDE_NAMES, boardFlipped, edit, state } from "./store";
 import type { EditBrush } from "./store";
-import type { PieceType, Side } from "./types";
-
-const EDIT_TYPES: PieceType[] = [
-  "general",
-  "advisor",
-  "elephant",
-  "horse",
-  "chariot",
-  "cannon",
-  "soldier",
-];
+import { PIECE_TYPES, SIDES } from "./types";
+import type { Side } from "./types";
 
 export const paletteButtons: { el: HTMLButtonElement; brush: EditBrush }[] = [];
 
@@ -49,8 +40,8 @@ export function setupEditPalette(): void {
     black: editPaletteBlack,
   };
 
-  for (const side of ["red", "black"] as const) {
-    for (const type of EDIT_TYPES) {
+  for (const side of SIDES) {
+    for (const type of PIECE_TYPES) {
       const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.palette);
       const button = document.createElement("button");
       button.type = "button";
@@ -139,6 +130,3 @@ export function syncEditIssues(): void {
   editNoticeEl.textContent =
     softIssues.length > 0 ? `非标局面：${softIssues.join("；")}` : "";
 }
-
-// 编辑面板生成棋子按钮时也用同一套兵种顺序（右键菜单）
-export { EDIT_TYPES };

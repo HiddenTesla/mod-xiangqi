@@ -1,14 +1,33 @@
 // 全局共享类型定义。
-export type Side = "red" | "black";
 
-export type PieceType =
-  | "general"
-  | "advisor"
-  | "elephant"
-  | "horse"
-  | "chariot"
-  | "cannon"
-  | "soldier";
+export const SIDE_RED   = "red";
+export const SIDE_BLACK = "black";
+// 行棋方顺序：红先黑后
+export const SIDES = [SIDE_RED, SIDE_BLACK] as const;
+
+export type Side = (typeof SIDES)[number];
+
+// 兵种
+export const PIECE_GENERAL  = "general";
+export const PIECE_ADVISOR  = "advisor";
+export const PIECE_ELEPHANT = "elephant";
+export const PIECE_HORSE    = "horse";
+export const PIECE_CHARIOT  = "chariot";
+export const PIECE_CANNON   = "cannon";
+export const PIECE_SOLDIER  = "soldier";
+
+// 兵种顺序：与编辑面板棋盒的排列一致
+export const PIECE_TYPES = [
+  PIECE_GENERAL,
+  PIECE_ADVISOR,
+  PIECE_ELEPHANT,
+  PIECE_HORSE,
+  PIECE_CHARIOT,
+  PIECE_CANNON,
+  PIECE_SOLDIER,
+] as const;
+
+export type PieceType = (typeof PIECE_TYPES)[number];
 
 export interface Piece {
   id: string;

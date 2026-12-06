@@ -2,6 +2,7 @@
 import { createInitialPosition } from "./board";
 import type { NotationStyle } from "./notation";
 import { STANDARD_RULES, createGrid } from "./rules";
+import { PIECE_SOLDIER, SIDE_RED } from "./types";
 import type {
   AiConfig,
   Attacker,
@@ -155,7 +156,7 @@ export function saveSoundEnabled(enabled: boolean): void {
 
 export const state: GameState = {
   grid: createGrid(createInitialPosition()),
-  turn: "red",
+  turn: SIDE_RED,
   selected: null,
   moves: [],
   lastMove: null,
@@ -180,7 +181,7 @@ export const state: GameState = {
 
 export const edit: EditState = {
   active: false,
-  brush: { kind: "piece", side: "red", type: "soldier" },
+  brush: { kind: "piece", side: SIDE_RED, type: PIECE_SOLDIER },
   snapshot: null,
 };
 

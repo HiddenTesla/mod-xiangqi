@@ -9,6 +9,7 @@ import {
   type NotationStyle,
 } from "./notation";
 import { state } from "./store";
+import { SIDE_BLACK, SIDE_RED } from "./types";
 import type { Side } from "./types";
 
 const movesStyleButtons: HTMLButtonElement[] = [];
@@ -47,7 +48,7 @@ export function renderMoves(): void {
   const rounds: { red?: number; black?: number }[] = [];
   for (let i = 0; i < history.length; i += 1) {
     const last = rounds[rounds.length - 1];
-    if (history[i].side === "red") {
+    if (history[i].side === SIDE_RED) {
       rounds.push({ red: i });
     } else if (last && last.black === undefined) {
       last.black = i;
@@ -72,10 +73,10 @@ export function renderMoves(): void {
     row.append(
       round.red === undefined
         ? createGapEl()
-        : createMoveEl(pick(round.red), "red", round.red === lastIndex),
+        : createMoveEl(pick(round.red), SIDE_RED, round.red === lastIndex),
     );
     row.append(
-      createMoveEl(pick(round.black), "black", round.black === lastIndex),
+      createMoveEl(pick(round.black), SIDE_BLACK, round.black === lastIndex),
     );
     return row;
   });
