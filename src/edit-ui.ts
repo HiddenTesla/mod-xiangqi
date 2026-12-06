@@ -1,6 +1,6 @@
 // 编辑面板的视图层：棋盒画笔、校验提示与规则编辑器。
 import { createPiece } from "./board";
-import { PIECE_ID_PREFIX } from "./constants";
+import { ARIA, CLASS_NAME, PIECE_ID_PREFIX } from "./constants";
 import {
   editDoneBtn,
   editEraseBtn,
@@ -59,7 +59,7 @@ export function setupEditPalette(): void {
       button.title = `${SIDE_NAMES[side]}${label}（可拖到棋盘）`;
       button.dataset.side = side;
       button.dataset.type = type;
-      button.setAttribute("aria-pressed", "false");
+      button.setAttribute(ARIA.pressed, "false");
       button.addEventListener("click", () => {
         edit.brush = { kind: "piece", side, type };
         syncEditBrush();
@@ -74,25 +74,25 @@ export function setupEditPalette(): void {
 export function syncEditBrush(): void {
   for (const { el, brush } of paletteButtons) {
     const active = edit.active && isSameBrush(edit.brush, brush);
-    el.classList.toggle("is-active", active);
-    el.setAttribute("aria-pressed", String(active));
+    el.classList.toggle(CLASS_NAME.isActive, active);
+    el.setAttribute(ARIA.pressed, String(active));
   }
 
   const erasing = edit.active && edit.brush.kind === "erase";
-  editEraseBtn.classList.toggle("is-active", erasing);
-  editEraseBtn.setAttribute("aria-pressed", String(erasing));
+  editEraseBtn.classList.toggle(CLASS_NAME.isActive, erasing);
+  editEraseBtn.setAttribute(ARIA.pressed, String(erasing));
 
   for (const option of editTurnButtons) {
     const active = edit.active && option.dataset.editTurn === state.turn;
-    option.classList.toggle("is-active", active);
-    option.setAttribute("aria-pressed", String(active));
+    option.classList.toggle(CLASS_NAME.isActive, active);
+    option.setAttribute(ARIA.pressed, String(active));
   }
 }
 
 // 编辑器的「翻转」按钮是视角开关，与当前翻转状态同步
 export function syncEditFlip(): void {
-  editFlipBtn.classList.toggle("is-active", boardFlipped);
-  editFlipBtn.setAttribute("aria-pressed", String(boardFlipped));
+  editFlipBtn.classList.toggle(CLASS_NAME.isActive, boardFlipped);
+  editFlipBtn.setAttribute(ARIA.pressed, String(boardFlipped));
 }
 
 // 在编辑面板内实时回显当前局面的 FEN

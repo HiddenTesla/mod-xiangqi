@@ -1,4 +1,5 @@
 // 棋谱面板：按回合渲染着法，并提供记谱方式切换按钮。
+import { ARIA } from "./constants";
 import { movesEl, movesStylesEl } from "./elements";
 import {
   NOTATION_STYLE_NAMES,
@@ -110,6 +111,6 @@ export function setupNotationStyles(
 export function syncNotationButtons(): void {
   for (const button of movesStyleButtons) {
     const active = button.dataset.notation === state.notationStyle;
-    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute(ARIA.pressed, String(active));
   }
 }

@@ -1,5 +1,6 @@
 // 自研 pointer 拖曳：棋盘棋子与编辑棋盒都可拖到棋盘。
 import { findPieceEl, getDropLayer } from "./board-view";
+import { CLASS_NAME } from "./constants";
 import { placeEditPiece } from "./edit-mode";
 import { boardEl, gameEl } from "./elements";
 import { cellFromEvent, displayX, displayY } from "./geometry";
@@ -154,7 +155,7 @@ function beginDrag(drag: DragState, event: PointerEvent): void {
       ? findPieceEl(drag.source.pieceId)
       : drag.sourceEl;
   drag.sourceEl = sourceEl;
-  sourceEl?.classList.add("is-drag-source");
+  sourceEl?.classList.add(CLASS_NAME.isDragSource);
 
   const size = sourceEl?.getBoundingClientRect().width || drag.sourceSize || 48;
   const scale =
@@ -220,9 +221,9 @@ export function handlePointerEnd(event: PointerEvent): void {
   gameEl.classList.remove("is-dragging");
   boardEl.style.cursor = edit.active ? "crosshair" : "default";
   if (drag.source.kind === "piece") {
-    findPieceEl(drag.source.pieceId)?.classList.remove("is-drag-source");
+    findPieceEl(drag.source.pieceId)?.classList.remove(CLASS_NAME.isDragSource);
   } else {
-    drag.sourceEl?.classList.remove("is-drag-source");
+    drag.sourceEl?.classList.remove(CLASS_NAME.isDragSource);
   }
 
   // 忽略拖曳后补发的 click

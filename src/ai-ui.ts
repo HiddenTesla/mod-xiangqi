@@ -1,6 +1,7 @@
 // 人机对战设置编辑器：每一方都可以选择人类 / AI，并单独设置难度。
 // 新的一局对话框与「人机设置」对话框共用此实现（与 rules-ui.ts 同构）。
 import { DIFFICULTIES } from "./ai";
+import { ARIA, CLASS_NAME } from "./constants";
 import type { AiConfig, AiSettings, Side } from "./types";
 
 export interface AiEditor {
@@ -49,8 +50,8 @@ export function createAiEditor(
       if (!row) continue;
       for (const [mode, button] of row.modeButtons) {
         const active = (mode === "ai") === settings.enabled;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-pressed", String(active));
+        button.classList.toggle(CLASS_NAME.isActive, active);
+        button.setAttribute(ARIA.pressed, String(active));
       }
       row.level.disabled = !settings.enabled;
       row.level.value = String(settings.level);
@@ -69,7 +70,7 @@ export function createAiEditor(
     const modes = document.createElement("div");
     modes.className = "ai-row__modes";
     modes.setAttribute("role", "group");
-    modes.setAttribute("aria-label", `${SIDE_LABELS[side]}对战方式`);
+    modes.setAttribute(ARIA.label, `${SIDE_LABELS[side]}对战方式`);
 
     const modeButtons = new Map<"human" | "ai", HTMLButtonElement>();
     for (const mode of ["human", "ai"] as const) {
@@ -90,7 +91,7 @@ export function createAiEditor(
 
     const level = document.createElement("select");
     level.className = "ai-row__level";
-    level.setAttribute("aria-label", `${SIDE_LABELS[side]}难度`);
+    level.setAttribute(ARIA.label, `${SIDE_LABELS[side]}难度`);
     for (const difficulty of DIFFICULTIES) {
       const option = document.createElement("option");
       option.value = String(difficulty.level);
@@ -143,7 +144,7 @@ export function createHintLevelEditor(
 
   const select = document.createElement("select");
   select.className = "ai-row__level";
-  select.setAttribute("aria-label", "提示难度");
+  select.setAttribute(ARIA.label, "提示难度");
   for (const difficulty of DIFFICULTIES) {
     const option = document.createElement("option");
     option.value = String(difficulty.level);

@@ -1,6 +1,6 @@
 // 棋盘渲染层：棋盘 SVG、落子标记、棋子与特效环。
 import { createBoardSvg } from "./board";
-import { pieceByIdSelector } from "./constants";
+import { ARIA, pieceByIdSelector } from "./constants";
 import { boardFlipMenuItem, boardEl } from "./elements";
 import { displayX, displayY } from "./geometry";
 import { applyMoveAnimation } from "./move-animation";
@@ -231,7 +231,7 @@ export function toggleBoardFlip(): boolean {
   setBoardFlipped(!boardFlipped);
   closePieceMenu();
   // 编辑器按钮与「显示 → 翻转棋盘」共用同一状态
-  boardFlipMenuItem.setAttribute("aria-checked", String(boardFlipped));
+  boardFlipMenuItem.setAttribute(ARIA.checked, String(boardFlipped));
   render();
   return boardFlipped;
 }

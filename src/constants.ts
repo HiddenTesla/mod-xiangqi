@@ -15,10 +15,26 @@ export const MENU_ACTION = {
   resetFont: "reset-font",
 } as const;
 
+// 用 classList 切换的状态类
+export const CLASS_NAME = {
+  isActive: "is-active",
+  isOpen: "is-open",
+  isDragSource: "is-drag-source",
+} as const;
+
+// 常见的 ARIA 属性名（setAttribute 用）
+export const ARIA = {
+  pressed: "aria-pressed",
+  checked: "aria-checked",
+  label: "aria-label",
+  expanded: "aria-expanded",
+} as const;
+
 export const SELECTOR = {
   actionItem: "[data-action]",
   submenu: "[data-submenu]",
   editTurn: "[data-edit-turn]",
+  openMenubarItem: `.menubar__item.${CLASS_NAME.isOpen}`,
   flipBoardItem: `[data-action="${MENU_ACTION.flipBoard}"]`,
   moveAnimationItem: `[data-action="${MENU_ACTION.moveAnimation}"]`,
   toggleSoundItem: `[data-action="${MENU_ACTION.toggleSound}"]`,

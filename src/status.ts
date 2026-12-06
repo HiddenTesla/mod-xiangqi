@@ -7,6 +7,7 @@ import {
   rulesListEl,
   statusEl,
 } from "./elements";
+import { ARIA, CLASS_NAME } from "./constants";
 import { getGameStatus, otherSide } from "./rules";
 import { getActiveRuleNames } from "./rules-ui";
 import {
@@ -124,7 +125,7 @@ function setSideLabel(el: HTMLElement, side: Side): void {
 
   const modesEl = el.querySelector<HTMLElement>(".board-side__modes");
   if (modesEl) {
-    modesEl.setAttribute("aria-label", `${SIDE_NAMES[side]}对战方式`);
+    modesEl.setAttribute(ARIA.label, `${SIDE_NAMES[side]}对战方式`);
     modesEl.hidden = edit.active;
   }
 
@@ -134,8 +135,8 @@ function setSideLabel(el: HTMLElement, side: Side): void {
   )) {
     const isAi = button.dataset.aiMode === "ai";
     const active = isAi === aiEnabled;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
+    button.classList.toggle(CLASS_NAME.isActive, active);
+    button.setAttribute(ARIA.pressed, String(active));
     button.title = isAi
       ? `${SIDE_NAMES[side]}由电脑走（等级 ${state.ai[side].level}）`
       : `${SIDE_NAMES[side]}由玩家走`;

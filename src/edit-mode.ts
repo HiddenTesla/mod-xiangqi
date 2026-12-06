@@ -2,7 +2,7 @@
 import { cancelAi, cancelHint, maybeRunAi } from "./ai-turn";
 import { COLS, ROWS, createInitialPosition, createPiece } from "./board";
 import { toggleBoardFlip } from "./board-view";
-import { PIECE_ID_PREFIX } from "./constants";
+import { ARIA, PIECE_ID_PREFIX } from "./constants";
 import { EDIT_TYPES, setupEditPalette, syncEditBrush } from "./edit-ui";
 import { getEditIssues, needsConfirmBeforeReset } from "./edit-validation";
 import {
@@ -143,7 +143,7 @@ export function setupPieceMenu(): void {
   menu.className = "piece-menu";
   menu.id = "piece-menu";
   menu.setAttribute("role", "group");
-  menu.setAttribute("aria-label", "在该点放置棋子或擦除");
+  menu.setAttribute(ARIA.label, "在该点放置棋子或擦除");
   menu.hidden = true;
   menu.addEventListener("contextmenu", (event) => event.preventDefault());
 

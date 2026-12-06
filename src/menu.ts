@@ -1,4 +1,4 @@
-import { MENU_ACTION, SELECTOR } from "./constants";
+import { ARIA, CLASS_NAME, MENU_ACTION, SELECTOR } from "./constants";
 import { requireElement } from "./dom";
 import {
   DEFAULT_FONT_ID,
@@ -125,7 +125,7 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   let hoverOpenedItem: HTMLElement | null = null;
 
   const setSubmenuOpen = (submenu: Submenu, open: boolean): void => {
-    submenu.trigger.setAttribute("aria-expanded", String(open));
+    submenu.trigger.setAttribute(ARIA.expanded, String(open));
     submenu.submenu.hidden = !open;
   };
 
@@ -141,9 +141,9 @@ export function setupMenuBar(actions: MenuActions = {}): void {
     hoverOpenedItem = null;
     closeSubmenus();
     for (const item of items) {
-      item.classList.remove("is-open");
+      item.classList.remove(CLASS_NAME.isOpen);
       requireElement(".menubar__button", item).setAttribute(
-        "aria-expanded",
+        ARIA.expanded,
         "false",
       );
       requireElement<HTMLElement>(".menu", item).hidden = true;
@@ -151,8 +151,8 @@ export function setupMenuBar(actions: MenuActions = {}): void {
   };
 
   const openMenu = (item: HTMLElement): void => {
-    item.classList.add("is-open");
-    requireElement(".menubar__button", item).setAttribute("aria-expanded", "true");
+    item.classList.add(CLASS_NAME.isOpen);
+    requireElement(".menubar__button", item).setAttribute(ARIA.expanded, "true");
     const menu = requireElement<HTMLElement>(".menu", item);
     menu.hidden = false;
     menu.querySelector<HTMLElement>(".menu__item")?.focus();
@@ -167,19 +167,19 @@ export function setupMenuBar(actions: MenuActions = {}): void {
         hoverOpenedItem = null;
         return;
       }
-      const willOpen = !item.classList.contains("is-open");
+      const willOpen = !item.classList.contains(CLASS_NAME.isOpen);
       closeMenus();
       if (willOpen) openMenu(item);
     });
 
     // 已有菜单展开时，鼠标移入其它一级菜单直接切换
     item.addEventListener("pointerenter", () => {
-      if (item.classList.contains("is-open")) return;
-      if (!menubar.querySelector(".menubar__item.is-open")) return;
+      if (item.classList.contains(CLASS_NAME.isOpen)) return;
+      if (!menubar.querySelector(SELECTOR.openMenubarItem)) return;
       closeMenus();
-      item.classList.add("is-open");
+      item.classList.add(CLASS_NAME.isOpen);
       requireElement(".menubar__button", item).setAttribute(
-        "aria-expanded",
+        ARIA.expanded,
         "true",
       );
       requireElement<HTMLElement>(".menu", item).hidden = false;
@@ -254,7 +254,7 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case MENU_ACTION.flipBoard: {
         const flipped = actions.flipBoard?.();
         if (typeof flipped === "boolean") {
-          actionEl.setAttribute("aria-checked", String(flipped));
+          actionEl.setAttribute(ARIA.checked, String(flipped));
         }
         break;
       }
@@ -266,7 +266,7 @@ export function setupMenuBar(actions: MenuActions = {}): void {
       case MENU_ACTION.toggleSound: {
         const enabled = actions.toggleSound?.();
         if (typeof enabled === "boolean") {
-          actionEl.setAttribute("aria-checked", String(enabled));
+          actionEl.setAttribute(ARIA.checked, String(enabled));
         }
         break;
       }

@@ -1,5 +1,5 @@
 // 界面偏好：行棋动画等级与音效开关（菜单「显示」下的勾选项）。
-import { SELECTOR } from "./constants";
+import { ARIA, SELECTOR } from "./constants";
 import { playSound } from "./sound";
 import {
   MAX_MOVE_ANIMATION_LEVEL,
@@ -29,7 +29,7 @@ export function syncMoveAnimationMenu(): void {
   );
   for (const item of items) {
     item.setAttribute(
-      "aria-checked",
+      ARIA.checked,
       String(Number(item.dataset.level) === state.animationLevel),
     );
   }
@@ -47,5 +47,5 @@ export function toggleSound(): boolean {
 
 export function syncSoundMenu(): void {
   const item = document.querySelector<HTMLElement>(SELECTOR.toggleSoundItem);
-  item?.setAttribute("aria-checked", String(state.soundEnabled));
+  item?.setAttribute(ARIA.checked, String(state.soundEnabled));
 }
