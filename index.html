@@ -566,8 +566,10 @@
           aria-label="FEN 文本"
         ></textarea>
         <p class="dialog__error" id="fen-error" role="alert" hidden></p>
+        <p class="dialog__result" id="fen-result" role="status" hidden></p>
         <div class="dialog__actions">
           <button type="submit" class="button" value="cancel">关闭</button>
+          <button type="button" class="button" id="fen-check" hidden>校验</button>
           <button type="button" class="button button--primary" id="fen-confirm">
             复制
           </button>
@@ -595,7 +597,7 @@
         <div class="dialog__actions">
           <button type="submit" class="button" value="cancel">取消</button>
           <button type="button" class="button" id="import-check">
-            解析
+            校验
           </button>
           <button
             type="button"

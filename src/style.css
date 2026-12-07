@@ -1401,6 +1401,11 @@ body {
   background: rgba(255, 255, 255, 0.06);
 }
 
+/* 导出对话框里用 hidden 隐藏格式区；display:flex 会盖掉 hidden，需显式处理 */
+.moves__styles[hidden] {
+  display: none;
+}
+
 .moves__style {
   padding: 1px 5px;
   border: none;

@@ -28,6 +28,8 @@ export const fenTitleEl = requireElement<HTMLElement>("#fen-title");
 export const fenHintEl = requireElement<HTMLElement>("#fen-hint");
 export const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
 export const fenErrorEl = requireElement<HTMLElement>("#fen-error");
+export const fenResultEl = requireElement<HTMLElement>("#fen-result");
+export const fenCheckBtn = requireElement<HTMLButtonElement>("#fen-check");
 export const fenFormatsEl = requireElement<HTMLElement>("#fen-formats");
 export const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
 
