@@ -1,14 +1,33 @@
 // 全局共享类型定义。
-export type Side = "red" | "black";
 
-export type PieceType =
-  | "general"
-  | "advisor"
-  | "elephant"
-  | "horse"
-  | "chariot"
-  | "cannon"
-  | "soldier";
+export const SIDE_RED   = "red";
+export const SIDE_BLACK = "black";
+// 行棋方顺序：红先黑后
+export const SIDES = [SIDE_RED, SIDE_BLACK] as const;
+
+export type Side = (typeof SIDES)[number];
+
+// 兵种
+export const PIECE_GENERAL  = "general";
+export const PIECE_ADVISOR  = "advisor";
+export const PIECE_ELEPHANT = "elephant";
+export const PIECE_HORSE    = "horse";
+export const PIECE_CHARIOT  = "chariot";
+export const PIECE_CANNON   = "cannon";
+export const PIECE_SOLDIER  = "soldier";
+
+// 兵种顺序：与编辑面板棋盒的排列一致
+export const PIECE_TYPES = [
+  PIECE_GENERAL,
+  PIECE_ADVISOR,
+  PIECE_ELEPHANT,
+  PIECE_HORSE,
+  PIECE_CHARIOT,
+  PIECE_CANNON,
+  PIECE_SOLDIER,
+] as const;
+
+export type PieceType = (typeof PIECE_TYPES)[number];
 
 export interface Piece {
   id: string;
@@ -56,8 +75,23 @@ export interface GameRules {
   blackFacingAllowed: boolean;
 }
 
+// 终局原因
+export const END_CAPTURE      = "capture";
+export const END_CHECKMATE    = "checkmate";
+export const END_STALEMATE    = "stalemate";
+export const END_DRAW         = "draw";
+export const END_INSUFFICIENT = "insufficient";
+
+export const END_REASON_VALUES = [
+  END_CAPTURE,
+  END_CHECKMATE,
+  END_STALEMATE,
+  END_DRAW,
+  END_INSUFFICIENT,
+] as const;
+
 // 和棋原因：欠行判和 / 双方子力不足
-export type DrawReason = "stalemate" | "insufficient";
+export type DrawReason = typeof END_STALEMATE | typeof END_INSUFFICIENT;
 
 // 前两种表示对局继续，draw 为和棋（reason 说明和棋原因），后两种表示一方判负
 export type GameStatus =
@@ -65,12 +99,7 @@ export type GameStatus =
   | { status: "draw"; winner: null; loser: null; reason: DrawReason }
   | { status: "checkmate" | "stalemate"; winner: Side; loser: Side };
 
-export type EndReason =
-  | "capture"
-  | "checkmate"
-  | "stalemate"
-  | "draw"
-  | "insufficient";
+export type EndReason = (typeof END_REASON_VALUES)[number];
 
 // 一方的对战方式：人类或电脑
 export interface AiSettings {

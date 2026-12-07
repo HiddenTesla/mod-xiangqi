@@ -1,6 +1,16 @@
 // FEN 棋谱（中国象棋标准 FEN，兼容 UCCI / X-FEN 子力布局部分）。
 // 例：rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1
 import { COLS, ROWS, createPiece } from "./board";
+import { SIDE_BLACK, SIDE_RED } from "./types";
+import {
+  PIECE_ADVISOR,
+  PIECE_CANNON,
+  PIECE_CHARIOT,
+  PIECE_ELEPHANT,
+  PIECE_GENERAL,
+  PIECE_HORSE,
+  PIECE_SOLDIER,
+} from "./types";
 import type { Grid, Piece, PieceType, Side } from "./types";
 
 const TYPE_TO_LETTER: Record<PieceType, string> = {
@@ -14,13 +24,13 @@ const TYPE_TO_LETTER: Record<PieceType, string> = {
 };
 
 const LETTER_TO_TYPE: Record<string, PieceType> = {
-  k: "general",
-  a: "advisor",
-  b: "elephant",
-  n: "horse",
-  r: "chariot",
-  c: "cannon",
-  p: "soldier",
+  k: PIECE_GENERAL,
+  a: PIECE_ADVISOR,
+  b: PIECE_ELEPHANT,
+  n: PIECE_HORSE,
+  r: PIECE_CHARIOT,
+  c: PIECE_CANNON,
+  p: PIECE_SOLDIER,
 };
 
 // 行优先第 0 行是黑方底线，与 FEN 的书写顺序一致。
@@ -42,14 +52,14 @@ export function toFen(grid: Grid, turn: Side): string {
         empty = 0;
       }
       const letter = TYPE_TO_LETTER[piece.type];
-      rank += piece.side === "red" ? letter.toUpperCase() : letter;
+      rank += piece.side === SIDE_RED ? letter.toUpperCase() : letter;
     }
 
     if (empty > 0) rank += String(empty);
     ranks.push(rank);
   }
 
-  return `${ranks.join("/")} ${turn === "red" ? "w" : "b"} - - 0 1`;
+  return `${ranks.join("/")} ${turn === SIDE_RED ? "w" : "b"} - - 0 1`;
 }
 
 export type ParseFenResult =
@@ -87,7 +97,7 @@ export function parseFen(input: string): ParseFenResult {
         return { ok: false, error: `第 ${row + 1} 行超过 ${COLS} 列` };
       }
 
-      const side: Side = ch === ch.toUpperCase() ? "red" : "black";
+      const side: Side = ch === ch.toUpperCase() ? SIDE_RED : SIDE_BLACK;
       grid[row][col] = createPiece(side, type, col, row, `fen-${seq++}`);
       col += 1;
     }
@@ -97,6 +107,7 @@ export function parseFen(input: string): ParseFenResult {
     }
   }
 
-  const turn: Side = (sideField ?? "w").toLowerCase() === "b" ? "black" : "red";
+  const turn: Side =
+    (sideField ?? "w").toLowerCase() === "b" ? SIDE_BLACK : SIDE_RED;
   return { ok: true, grid, turn };
 }

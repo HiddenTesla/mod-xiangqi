@@ -1,5 +1,14 @@
 // 记谱底层：中文记谱、WXF 标准记谱与 ICCS/UCCI 坐标，按需渲染。
 // 内部行号 row 0 为黑方底线、row 9 为红方底线；ICCS/UCCI 坐标的 rank = 9 - row（a0 = 红方左底角）。
+import { SIDE_RED } from "./types";
+import {
+  PIECE_ADVISOR,
+  PIECE_CANNON,
+  PIECE_CHARIOT,
+  PIECE_ELEPHANT,
+  PIECE_GENERAL,
+  PIECE_SOLDIER,
+} from "./types";
 import type { Cell, Grid, MoveRecord, Piece, PieceType, Side } from "./types";
 
 const FILES = "abcdefghi";
@@ -17,10 +26,10 @@ export const PIECE_LETTERS: Record<PieceType, string> = {
 
 // 车、炮、兵/卒、将/帅按步数记；马、相/象、仕/士按目的路数记。
 const STEP_COUNT_PIECES: ReadonlySet<PieceType> = new Set<PieceType>([
-  "general",
-  "chariot",
-  "cannon",
-  "soldier",
+  PIECE_GENERAL,
+  PIECE_CHARIOT,
+  PIECE_CANNON,
+  PIECE_SOLDIER,
 ]);
 
 // 棋谱可选的渲染方式
@@ -95,12 +104,12 @@ export function squareToCell(square: string): Cell | null {
 // 路数：双方各自从自己的右侧向左数 1-9。
 // 黑方位于屏幕上方，所以黑方的 1 路是屏幕最左侧（col 0），红方相反。
 export function fileNumber(side: Side, col: number): number {
-  return side === "red" ? 9 - col : col + 1;
+  return side === SIDE_RED ? 9 - col : col + 1;
 }
 
 // 路数/步数的数字：红方汉字；黑方默认全角，可按需用半角
 function numeral(side: Side, value: number, halfWidth = false): string {
-  if (side === "red") return CN_DIGITS[value - 1] ?? String(value);
+  if (side === SIDE_RED) return CN_DIGITS[value - 1] ?? String(value);
   if (halfWidth) return String(value);
   return FULLWIDTH_DIGITS[value] ?? String(value);
 }
@@ -114,14 +123,14 @@ function sameFileLine(piece: Piece, grid: Grid, col: number): Piece[] {
       line.push(other);
     }
   }
-  const frontFirst = piece.side === "red" ? 1 : -1;
+  const frontFirst = piece.side === SIDE_RED ? 1 : -1;
   line.sort((a, b) => (a.row - b.row) * frontFirst);
   return line;
 }
 
 // 仕/相 在同一路上不需要前/后：能退的一定在前，能进的一定在后，动作字已能区分
 function needsOrderPrefix(type: PieceType): boolean {
-  return type !== "advisor" && type !== "elephant";
+  return type !== PIECE_ADVISOR && type !== PIECE_ELEPHANT;
 }
 
 // 中文前缀：两子 前/后；三子 前/中/后；四子以上用「一、二、三…」代替「前」与起点路数
@@ -168,7 +177,7 @@ function describeGeometry(piece: Piece, from: Cell, to: Cell): MoveGeometry {
   const side = piece.side;
   const dRow = to.row - from.row;
   // 红方朝行号减小的方向前进，黑方相反
-  const forward = side === "red" ? -dRow : dRow;
+  const forward = side === SIDE_RED ? -dRow : dRow;
 
   if (dRow === 0) {
     // 平：记目的路数

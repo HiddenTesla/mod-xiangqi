@@ -2,6 +2,7 @@
 // 纯本地计算、不联网，由 src/ai-worker.ts 在 Web Worker 中调用，
 // 也可在主线程同步调用（Worker 不可用时兜底）。
 import { COLS, ROWS, createInitialPosition } from "./board";
+import { SIDE_RED } from "./types";
 import type { GameRules, Grid, PieceType, Side } from "./types";
 
 const SIZE = COLS * ROWS;
@@ -355,7 +356,7 @@ function initialEnginePosition(): Int8Array {
   const pos = new Int8Array(SIZE);
   for (const piece of createInitialPosition()) {
     const code = CODE_BY_TYPE[piece.type];
-    pos[piece.row * COLS + piece.col] = piece.side === "red" ? code : -code;
+    pos[piece.row * COLS + piece.col] = piece.side === SIDE_RED ? code : -code;
   }
   return pos;
 }
@@ -477,7 +478,7 @@ function toPosition(grid: Grid): Int8Array {
       const piece = grid[row][col];
       if (!piece) continue;
       const code = CODE_BY_TYPE[piece.type];
-      pos[row * COLS + col] = piece.side === "red" ? code : -code;
+      pos[row * COLS + col] = piece.side === SIDE_RED ? code : -code;
     }
   }
   return pos;
@@ -1340,7 +1341,7 @@ export function findBestMove(
 ): AiMove | null {
   const difficulty = getDifficulty(level);
   const position = toPosition(grid);
-  const rootSide: 1 | -1 = side === "red" ? 1 : -1;
+  const rootSide: 1 | -1 = side === SIDE_RED ? 1 : -1;
   const generalFrom = findGeneralSquare(position, rootSide);
   const bookMoves = getOpeningMoves(position, rootSide);
   const search = new Search(

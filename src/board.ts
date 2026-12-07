@@ -1,6 +1,17 @@
 // 棋盘几何与初始布局定义。
 // 坐标系统：以「格」为单位归一化，CELL 为每格在 SVG 中的用户单位长度。
 import type { Piece, PieceType, Side } from "./types";
+import {
+  PIECE_ADVISOR,
+  PIECE_CANNON,
+  PIECE_CHARIOT,
+  PIECE_ELEPHANT,
+  PIECE_GENERAL,
+  PIECE_HORSE,
+  PIECE_SOLDIER,
+  SIDE_BLACK,
+  SIDE_RED,
+} from "./types";
 
 export const COLS = 9;
 export const ROWS = 10;
@@ -53,15 +64,15 @@ const SIDE_NAMES: Record<Side, string> = {
 };
 
 const BACK_ROW: PieceType[] = [
-  "chariot",
-  "horse",
-  "elephant",
-  "advisor",
-  "general",
-  "advisor",
-  "elephant",
-  "horse",
-  "chariot",
+  PIECE_CHARIOT,
+  PIECE_HORSE,
+  PIECE_ELEPHANT,
+  PIECE_ADVISOR,
+  PIECE_GENERAL,
+  PIECE_ADVISOR,
+  PIECE_ELEPHANT,
+  PIECE_HORSE,
+  PIECE_CHARIOT,
 ];
 
 // 生成单个棋子（初始布局与 FEN 导入共用）。
@@ -93,14 +104,16 @@ export function createInitialPosition(): Piece[] {
   };
 
   // 黑方
-  BACK_ROW.forEach((type, col) => add("black", type, col, 0));
-  [1, 7].forEach((col) => add("black", "cannon", col, 2));
-  [0, 2, 4, 6, 8].forEach((col) => add("black", "soldier", col, 3));
+  BACK_ROW.forEach((type, col) => add(SIDE_BLACK, type, col, 0));
+  [1, 7].forEach((col) => add(SIDE_BLACK, PIECE_CANNON, col, 2));
+  [0, 2, 4, 6, 8].forEach((col) =>
+    add(SIDE_BLACK, PIECE_SOLDIER, col, 3),
+  );
 
   // 红方
-  BACK_ROW.forEach((type, col) => add("red", type, col, 9));
-  [1, 7].forEach((col) => add("red", "cannon", col, 7));
-  [0, 2, 4, 6, 8].forEach((col) => add("red", "soldier", col, 6));
+  BACK_ROW.forEach((type, col) => add(SIDE_RED, type, col, 9));
+  [1, 7].forEach((col) => add(SIDE_RED, PIECE_CANNON, col, 7));
+  [0, 2, 4, 6, 8].forEach((col) => add(SIDE_RED, PIECE_SOLDIER, col, 6));
 
   return pieces;
 }
