@@ -19,6 +19,7 @@ export interface MenuActions {
   aiSettings?: () => void;
   editPosition?: () => void;
   exportFen?: () => void;
+  importGame?: () => void;
   // 返回翻转后的状态，用于同步菜单勾选
   flipBoard?: () => boolean;
   // 行棋动画等级（0 = 无动画）；勾选状态由调用方同步
@@ -250,6 +251,9 @@ export function setupMenuBar(actions: MenuActions = {}): void {
         break;
       case MENU_ACTION.exportFen:
         actions.exportFen?.();
+        break;
+      case MENU_ACTION.importGame:
+        actions.importGame?.();
         break;
       case MENU_ACTION.flipBoard: {
         const flipped = actions.flipBoard?.();

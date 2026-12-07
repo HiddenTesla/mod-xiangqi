@@ -29,6 +29,12 @@ import {
 } from "./edit-mode";
 import { setupUnloadGuard } from "./edit-validation";
 import {
+  checkGameRecord,
+  importGameText,
+  openImportDialog,
+  setupImportDialog,
+} from "./game-import";
+import {
   boardEl,
   boardSideBottomEl,
   boardSideTopEl,
@@ -138,6 +144,7 @@ for (const el of [boardSideTopEl, boardSideBottomEl]) {
 }
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
 setupNewGameDialog();
+setupImportDialog();
 
 document.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey)) return;
@@ -195,6 +202,7 @@ setupMenuBar({
   aiSettings: openAiDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
+  importGame: openImportDialog,
   flipBoard: toggleBoardFlip,
   setMoveAnimation,
   toggleSound,
@@ -221,6 +229,8 @@ if (import.meta.env.DEV) {
       toggleSound,
       previewPly,
       endReplay,
+      importGame: importGameText,
+      checkRecord: checkGameRecord,
     },
   });
 }

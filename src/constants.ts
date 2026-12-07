@@ -8,6 +8,7 @@ export const MENU_ACTION = {
   aiSettings: "ai-settings",
   editPosition: "edit-position",
   exportFen: "export-fen",
+  importGame: "import-game",
   flipBoard: "flip-board",
   moveAnimation: "move-animation",
   toggleSound: "toggle-sound",

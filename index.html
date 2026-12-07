@@ -85,6 +85,16 @@
                 导出 FEN…
               </button>
             </li>
+            <li role="none">
+              <button
+                type="button"
+                class="menu__item"
+                role="menuitem"
+                data-action="import-game"
+              >
+                导入棋谱…
+              </button>
+            </li>
           </ul>
         </div>
         <div class="menubar__item">
@@ -515,6 +525,39 @@
           <button type="submit" class="button" value="cancel">关闭</button>
           <button type="button" class="button button--primary" id="fen-confirm">
             复制
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="import-dialog" aria-labelledby="import-title">
+      <form class="dialog__form" id="import-form" method="dialog">
+        <h2 class="dialog__title" id="import-title">导入棋谱</h2>
+        <p class="dialog__hint">
+          自动识别常见格式：FEN + moves 着法、startpos moves 着法、只有着法，或只有 FEN
+          的局面。着法使用 UCCI 坐标（如 h2f2）。
+        </p>
+        <textarea
+          class="dialog__textarea"
+          id="import-text"
+          rows="6"
+          spellcheck="false"
+          aria-label="棋谱文本"
+          placeholder="rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1 moves h2f2 h7h2"
+        ></textarea>
+        <p class="dialog__error" id="import-error" role="alert" hidden></p>
+        <p class="dialog__result" id="import-result" role="status" hidden></p>
+        <div class="dialog__actions">
+          <button type="submit" class="button" value="cancel">取消</button>
+          <button type="button" class="button" id="import-check">
+            解析
+          </button>
+          <button
+            type="button"
+            class="button button--primary"
+            id="import-confirm"
+          >
+            导入
           </button>
         </div>
       </form>

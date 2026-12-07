@@ -1557,6 +1557,19 @@ body {
   color: #f08c84;
 }
 
+/* 解析成功后的反馈：多行文本按行显示 */
+.dialog__result {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(126, 217, 168, 0.35);
+  border-radius: 8px;
+  background: rgba(74, 222, 128, 0.08);
+  color: #bfe8cf;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
 .confirm__message {
   margin: 0;
   font-size: 14px;

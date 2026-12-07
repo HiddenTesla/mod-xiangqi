@@ -26,6 +26,15 @@ export const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
 export const fenErrorEl = requireElement<HTMLElement>("#fen-error");
 export const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
 
+export const importDialog = requireElement<HTMLDialogElement>("#import-dialog");
+export const importTextEl = requireElement<HTMLTextAreaElement>("#import-text");
+export const importErrorEl = requireElement<HTMLElement>("#import-error");
+export const importResultEl = requireElement<HTMLElement>("#import-result");
+export const importCheckBtn =
+  requireElement<HTMLButtonElement>("#import-check");
+export const importConfirmBtn =
+  requireElement<HTMLButtonElement>("#import-confirm");
+
 export const editPanel = requireElement<HTMLElement>("#edit-panel");
 export const editPalettesEl = requireElement<HTMLElement>(
   ".edit-panel__palettes",
