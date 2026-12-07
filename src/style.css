@@ -1423,6 +1423,21 @@ body {
   color: #f1f5f9;
 }
 
+/* 导出对话框里的格式切换：比棋谱里的按钮稍大一点 */
+.dialog .moves__styles {
+  align-self: flex-start;
+}
+
+.dialog .moves__style {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.dialog .moves__style:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .moves__list {
   flex: 1;
   min-height: 0;

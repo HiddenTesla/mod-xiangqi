@@ -24,13 +24,20 @@ import {
   fenConfirmBtn,
   fenDialog,
   fenErrorEl,
+  fenFormatsEl,
   fenHintEl,
   fenTextEl,
   fenTitleEl,
   gameEl,
   gameMainEl,
 } from "./elements";
-import { parseFen, toFen } from "./fen";
+import { parseFen } from "./fen";
+import {
+  EXPORT_FORMATS,
+  EXPORT_FORMAT_NAMES,
+  exportRecord,
+} from "./game-export";
+import type { ExportFormat } from "./game-export";
 import { clearHintTimer } from "./hint-hover";
 import { cancelMoveAnimation } from "./move-animation";
 import { render } from "./render";
@@ -86,6 +93,7 @@ export function placeEditPiece(
 
 export function setupEditPanel(): void {
   setupEditPalette();
+  setupExportFormats();
 
   editEraseBtn.addEventListener("click", () => {
     edit.brush = { kind: "erase" };
@@ -470,20 +478,63 @@ type FenMode = "export" | "import";
 
 let fenMode: FenMode = "export";
 let fenButtonTimer = 0;
+// 导出格式：FEN / FEN + 着法 / PGN
+let exportFormat: ExportFormat = "fen";
+const exportFormatButtons: HTMLButtonElement[] = [];
+
+function setupExportFormats(): void {
+  for (const format of EXPORT_FORMATS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "moves__style";
+    button.dataset.exportFormat = format;
+    button.textContent = EXPORT_FORMAT_NAMES[format];
+    button.addEventListener("click", () => {
+      exportFormat = format;
+      syncExportFormat();
+    });
+    exportFormatButtons.push(button);
+  }
+  fenFormatsEl.replaceChildren(...exportFormatButtons);
+}
+
+// 编辑局面时棋盘与棋谱不再对应，只允许导出当前局面的 FEN
+function canExportMoves(): boolean {
+  return !edit.active && state.history.length > 0;
+}
+
+// 按当前导出格式重新生成文本并同步按钮状态
+function syncExportFormat(): void {
+  const withMoves = canExportMoves();
+  if (!withMoves && exportFormat !== "fen") exportFormat = "fen";
+
+  for (const button of exportFormatButtons) {
+    const format = button.dataset.exportFormat as ExportFormat;
+    const disabled = format !== "fen" && !withMoves;
+    button.disabled = disabled;
+    button.title = disabled ? "当前没有可导出的着法" : "";
+    button.setAttribute(ARIA.pressed, String(format === exportFormat));
+  }
+
+  fenTextEl.value = exportRecord(exportFormat);
+}
 
 export function openFenDialog(mode: FenMode): void {
   fenMode = mode;
   const exporting = mode === "export";
 
-  fenTitleEl.textContent = exporting ? "导出 FEN" : "从 FEN 输入";
+  fenTitleEl.textContent = exporting ? "导出" : "从 FEN 输入";
   fenHintEl.textContent = exporting
-    ? "当前局面的 FEN，可复制保存或分享。"
+    ? "选择导出格式后复制，生成的内容都可以直接粘贴回「导入棋谱」。"
     : "粘贴 FEN 后点击「导入」，载入当前编辑局面（不做合法性校验）。";
+  fenFormatsEl.hidden = !exporting;
   fenTextEl.readOnly = exporting;
-  fenTextEl.value = exporting ? toFen(state.grid, state.turn) : "";
+  fenTextEl.value = "";
   fenErrorEl.hidden = true;
   fenErrorEl.textContent = "";
   fenConfirmBtn.textContent = exporting ? "复制" : "导入";
+
+  if (exporting) syncExportFormat();
 
   fenDialog.showModal();
   fenTextEl.focus();

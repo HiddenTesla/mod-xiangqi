@@ -82,7 +82,7 @@
                 role="menuitem"
                 data-action="export-fen"
               >
-                导出 FEN…
+                导出…
               </button>
             </li>
             <li role="none">
@@ -551,10 +551,17 @@
       <form class="dialog__form" id="fen-form" method="dialog">
         <h2 class="dialog__title" id="fen-title">FEN</h2>
         <p class="dialog__hint" id="fen-hint"></p>
+        <div
+          class="moves__styles"
+          id="fen-formats"
+          role="group"
+          aria-label="导出格式"
+          hidden
+        ></div>
         <textarea
           class="dialog__textarea"
           id="fen-text"
-          rows="4"
+          rows="6"
           spellcheck="false"
           aria-label="FEN 文本"
         ></textarea>
