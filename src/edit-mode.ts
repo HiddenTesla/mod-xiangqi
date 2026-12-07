@@ -160,6 +160,8 @@ export function setupPieceMenu(): void {
       button.className = `edit-piece edit-piece--${side}`;
       button.textContent = label;
       button.title = `${SIDE_NAMES[side]}${label}`;
+      button.dataset.side = side;
+      button.dataset.type = type;
       button.addEventListener("click", () => {
         if (!pieceMenuCell) return;
         placeEditPiece(pieceMenuCell, side, type);

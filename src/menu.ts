@@ -14,10 +14,53 @@ import {
   getStoredFontId,
   saveFontId,
 } from "./fonts";
+import {
+  BLACK_CANNON_OPTIONS,
+  DEFAULT_BLACK_CANNON_GLYPH,
+  DEFAULT_RED_RADICAL,
+  getBlackCannonGlyph,
+  getPieceLabel,
+  getRedRadical,
+  isBlackCannonGlyph,
+  setBlackCannonGlyph,
+  setRedRadical,
+} from "./glyphs";
+import { render } from "./render";
+import { SIDE_NAMES, state } from "./store";
+import { SIDE_BLACK, SIDE_RED } from "./types";
+import type { PieceType } from "./types";
 
 interface AppearanceDialogHandle {
   open(): void;
   reset(): void;
+}
+
+// 用字方案改变后：重新写入已存在棋子的 label，同步棋盒/右键菜单按钮，并重绘棋盘。
+function refreshPieceGlyphs(): void {
+  for (const row of state.grid) {
+    for (const piece of row) {
+      if (piece) piece.label = getPieceLabel(piece.side, piece.type);
+    }
+  }
+  for (const record of state.history) {
+    const captured = record.captured;
+    if (captured) captured.label = getPieceLabel(captured.side, captured.type);
+  }
+
+  const buttons = document.querySelectorAll<HTMLElement>(
+    ".edit-piece[data-side][data-type]",
+  );
+  for (const button of buttons) {
+    const { side, type } = button.dataset;
+    if (side !== SIDE_RED && side !== SIDE_BLACK) continue;
+    if (!type) continue;
+    const label = getPieceLabel(side, type as PieceType);
+    const suffix = button.closest("#piece-menu") ? "" : "（可拖到棋盘）";
+    button.textContent = label;
+    button.title = `${SIDE_NAMES[side]}${label}${suffix}`;
+  }
+
+  render();
 }
 
 export interface MenuActions {
@@ -41,6 +84,7 @@ function createAppearanceDialog(): AppearanceDialogHandle {
   const form = requireElement<HTMLFormElement>("#appearance-form");
   const fontOptionsEl = requireElement<HTMLElement>("#font-options");
   const boardOptionsEl = requireElement<HTMLElement>("#board-options");
+  const glyphOptionsEl = requireElement<HTMLElement>("#glyph-options");
   let fontId = getStoredFontId();
   let boardStyleId = getStoredBoardStyleId();
 
@@ -108,6 +152,68 @@ function createAppearanceDialog(): AppearanceDialogHandle {
     boardOptionsEl.replaceChildren(...options);
   };
 
+  const renderGlyphOptions = (): void => {
+    const radicalRow = document.createElement("label");
+    radicalRow.className = "glyph-row";
+
+    const radicalInput = document.createElement("input");
+    radicalInput.type = "checkbox";
+    radicalInput.name = "red-radical";
+    radicalInput.className = "glyph-toggle";
+    radicalInput.checked = getRedRadical();
+
+    const radicalText = document.createElement("span");
+    radicalText.className = "glyph-row__label";
+    radicalText.textContent = "红方車馬使用单人旁";
+
+    const radicalPreview = document.createElement("span");
+    radicalPreview.className = "glyph-row__preview";
+    radicalPreview.setAttribute("aria-hidden", "true");
+    const syncRadicalPreview = (): void => {
+      radicalPreview.textContent = radicalInput.checked ? "俥 傌" : "車 馬";
+    };
+    syncRadicalPreview();
+    radicalInput.addEventListener("change", syncRadicalPreview);
+
+    radicalRow.append(radicalInput, radicalText, radicalPreview);
+
+    const cannonRow = document.createElement("div");
+    cannonRow.className = "glyph-row";
+
+    const cannonText = document.createElement("span");
+    cannonText.className = "glyph-row__label";
+    cannonText.textContent = "黑方炮的写法";
+
+    const choices = document.createElement("div");
+    choices.className = "glyph-choices";
+    choices.setAttribute("role", "radiogroup");
+    choices.setAttribute("aria-label", "黑方炮的写法");
+
+    const currentGlyph = getBlackCannonGlyph();
+    for (const option of BLACK_CANNON_OPTIONS) {
+      const choice = document.createElement("label");
+      choice.className = "glyph-choice";
+      choice.title = option.note;
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "black-cannon";
+      input.value = option.id;
+      input.checked = option.id === currentGlyph;
+
+      const char = document.createElement("span");
+      char.className = "glyph-choice__char";
+      char.setAttribute("aria-hidden", "true");
+      char.textContent = option.label;
+
+      choice.append(input, char);
+      choices.append(choice);
+    }
+
+    cannonRow.append(cannonText, choices);
+    glyphOptionsEl.replaceChildren(radicalRow, cannonRow);
+  };
+
   dialog.addEventListener("click", (event) => {
     // 点击遮罩层关闭
     if (event.target === dialog) {
@@ -137,12 +243,24 @@ function createAppearanceDialog(): AppearanceDialogHandle {
       boardStyleId = applyBoardStyle(checkedBoard.value);
       saveBoardStyleId(boardStyleId);
     }
+    const radicalInput = form.querySelector<HTMLInputElement>(
+      'input[name="red-radical"]',
+    );
+    if (radicalInput) setRedRadical(radicalInput.checked);
+    const cannonInput = form.querySelector<HTMLInputElement>(
+      'input[name="black-cannon"]:checked',
+    );
+    if (cannonInput && isBlackCannonGlyph(cannonInput.value)) {
+      setBlackCannonGlyph(cannonInput.value);
+    }
+    refreshPieceGlyphs();
   });
 
   return {
     open() {
       renderFontOptions(fontId);
       renderBoardOptions(boardStyleId);
+      renderGlyphOptions();
       dialog.showModal();
     },
     reset() {
@@ -150,6 +268,9 @@ function createAppearanceDialog(): AppearanceDialogHandle {
       saveFontId(fontId);
       boardStyleId = applyBoardStyle(DEFAULT_BOARD_STYLE_ID);
       saveBoardStyleId(boardStyleId);
+      setRedRadical(DEFAULT_RED_RADICAL);
+      setBlackCannonGlyph(DEFAULT_BLACK_CANNON_GLYPH);
+      refreshPieceGlyphs();
     },
   };
 }

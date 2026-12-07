@@ -1676,6 +1676,98 @@ body {
   color: #c9b28a;
 }
 
+/* 棋子用字：红方单人旁开关 + 黑方炮的三种写法 */
+.glyph-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.glyph-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.glyph-row:not(:has(> .glyph-toggle)) {
+  cursor: default;
+}
+
+.glyph-toggle {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #c8453c;
+  cursor: pointer;
+}
+
+.glyph-row__label {
+  flex: 1;
+  font-size: 13px;
+  color: #e8e2d4;
+}
+
+.glyph-row__preview {
+  font-family: var(--piece-font);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  color: #f7eeda;
+}
+
+.glyph-choices {
+  display: flex;
+  gap: 6px;
+}
+
+.glyph-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.glyph-choice:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.glyph-choice:has(input:checked) {
+  border-color: #c8453c;
+  background: rgba(176, 46, 38, 0.16);
+}
+
+.glyph-choice:has(input:focus-visible) {
+  outline: 2px solid #e0b163;
+  outline-offset: 2px;
+}
+
+.glyph-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glyph-choice__char {
+  font-family: var(--piece-font);
+  font-size: 22px;
+  line-height: 1;
+  color: #f7eeda;
+}
+
 /* 棋盘样式的缩略预览：底色渐变 + 网格 + 一枚棋子 */
 .font-option__preview--board {
   position: relative;
