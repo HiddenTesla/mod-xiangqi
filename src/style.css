@@ -900,6 +900,16 @@ body {
   animation: status-thinking 900ms ease-in-out infinite;
 }
 
+/* 回放：静态蓝灰圆点 */
+.game__status[data-state="replay"] {
+  color: #b9c7d3;
+}
+
+.game__status[data-state="replay"]::before {
+  background: #7f9cb5;
+  box-shadow: 0 0 8px rgba(127, 156, 181, 0.6);
+}
+
 @keyframes status-thinking {
   0%,
   100% {
@@ -1411,6 +1421,24 @@ body {
   white-space: nowrap;
 }
 
+/* 可点击回看的着法 */
+.moves__san[data-ply] {
+  padding: 0 3px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.moves__san[data-ply]:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.moves__san.is-current {
+  color: #ffd98a;
+  background: rgba(255, 217, 138, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 217, 138, 0.35);
+}
+
 .moves__row {
   display: grid;
   grid-template-columns: 2.6em 1fr 1fr;
@@ -1527,6 +1555,19 @@ body {
   margin: 0;
   font-size: 13px;
   color: #f08c84;
+}
+
+/* 解析成功后的反馈：多行文本按行显示 */
+.dialog__result {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(126, 217, 168, 0.35);
+  border-radius: 8px;
+  background: rgba(74, 222, 128, 0.08);
+  color: #bfe8cf;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
 }
 
 .confirm__message {
@@ -1790,6 +1831,11 @@ body {
   padding: 6px 14px;
   font-size: 13px;
   border-radius: 7px;
+}
+
+/* 回放导航这类单字按钮：横向内边距更小，避免状态栏换行 */
+.button--nav {
+  padding: 6px 9px;
 }
 
 .button:focus-visible {

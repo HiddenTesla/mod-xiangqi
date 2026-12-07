@@ -9,6 +9,7 @@ import {
   setSideAi,
 } from "./ai-turn";
 import { setupBoard, toggleBoardFlip } from "./board-view";
+import { SELECTOR } from "./constants";
 import {
   handleBoardPointerDown,
   handlePalettePointerDown,
@@ -28,12 +29,20 @@ import {
 } from "./edit-mode";
 import { setupUnloadGuard } from "./edit-validation";
 import {
+  checkGameRecord,
+  importGameText,
+  openImportDialog,
+  setupImportDialog,
+} from "./game-import";
+import {
   boardEl,
   boardSideBottomEl,
   boardSideTopEl,
   editPalettesEl,
   fenConfirmBtn,
   hintButton,
+  replayBackBtn,
+  replayForwardBtn,
   undoButton,
 } from "./elements";
 import { applyFont, getStoredFontId } from "./fonts";
@@ -45,7 +54,11 @@ import {
 } from "./interaction";
 import { setupMenuBar } from "./menu";
 import { undoMove } from "./moves";
-import { setupNotationStyles, syncNotationButtons } from "./moves-panel";
+import {
+  setupMovesReplay,
+  setupNotationStyles,
+  syncNotationButtons,
+} from "./moves-panel";
 import {
   openNewGameDialog,
   resetGame,
@@ -53,6 +66,7 @@ import {
 } from "./new-game";
 import type { NotationStyle } from "./notation";
 import { render } from "./render";
+import { endReplay, getReplayView, previewPly } from "./replay";
 import {
   setMoveAnimation,
   syncMoveAnimationMenu,
@@ -77,6 +91,7 @@ setupEditPanel();
 setupPieceMenu();
 setupBoard();
 setupNotationStyles(setNotationStyle);
+setupMovesReplay(previewPly, getReplayView);
 render();
 syncNotationButtons();
 maybeRunAi();
@@ -108,7 +123,27 @@ boardEl.addEventListener("contextmenu", (event) => {
   }
   openPieceMenu(cell, event.clientX, event.clientY);
 });
-undoButton.addEventListener("click", undoMove);
+undoButton.addEventListener("click", () => {
+  // 回放中这个按钮是「返回当前」
+  if (state.replay) {
+    endReplay();
+    maybeRunAi();
+    return;
+  }
+  undoMove();
+});
+// 回放导航：退一步 / 进一步（未回放时「退」从最后一步的前一步开始）
+replayBackBtn.addEventListener("click", () => {
+  if (state.replay) {
+    previewPly(state.replay.ply - 1);
+    return;
+  }
+  previewPly(state.history.length - 1);
+});
+replayForwardBtn.addEventListener("click", () => {
+  if (!state.replay) return;
+  previewPly(state.replay.ply + 1);
+});
 hintButton.addEventListener("click", requestHint);
 for (const el of [boardSideTopEl, boardSideBottomEl]) {
   el.addEventListener("click", (event) => {
@@ -123,6 +158,7 @@ for (const el of [boardSideTopEl, boardSideBottomEl]) {
 }
 fenConfirmBtn.addEventListener("click", handleFenConfirm);
 setupNewGameDialog();
+setupImportDialog();
 
 document.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey)) return;
@@ -131,7 +167,46 @@ document.addEventListener("keydown", (event) => {
   if (edit.active) return;
   if (document.querySelector("dialog[open]")) return;
   event.preventDefault();
+  // 回放中先回到实时对局
+  if (state.replay) {
+    endReplay();
+    maybeRunAi();
+    return;
+  }
   undoMove();
+});
+
+// 回放：Esc 返回实时对局，←/→ 逐步回看
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (document.querySelector("dialog[open]")) return;
+  if (document.querySelector(SELECTOR.openMenubarItem)) return;
+
+  const replay = state.replay;
+  if (!replay) {
+    // 未进入回放时，← 从最后一步的前一步开始回看
+    if (event.key === "ArrowLeft" && !edit.active && state.history.length > 0) {
+      event.preventDefault();
+      previewPly(state.history.length - 1);
+    }
+    return;
+  }
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    endReplay();
+    maybeRunAi();
+    return;
+  }
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    previewPly(replay.ply - 1);
+    return;
+  }
+  if (event.key === "ArrowRight") {
+    event.preventDefault();
+    previewPly(replay.ply + 1);
+  }
 });
 
 applyFont(getStoredFontId());
@@ -141,6 +216,7 @@ setupMenuBar({
   aiSettings: openAiDialog,
   editPosition: startEdit,
   exportFen: () => openFenDialog("export"),
+  importGame: openImportDialog,
   flipBoard: toggleBoardFlip,
   setMoveAnimation,
   toggleSound,
@@ -165,6 +241,10 @@ if (import.meta.env.DEV) {
       requestHint,
       setMoveAnimation,
       toggleSound,
+      previewPly,
+      endReplay,
+      importGame: importGameText,
+      checkRecord: checkGameRecord,
     },
   });
 }

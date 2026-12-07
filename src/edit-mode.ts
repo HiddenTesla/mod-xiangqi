@@ -34,6 +34,7 @@ import { parseFen, toFen } from "./fen";
 import { clearHintTimer } from "./hint-hover";
 import { cancelMoveAnimation } from "./move-animation";
 import { render } from "./render";
+import { endReplay } from "./replay";
 import { createGrid, isInCheck, otherSide } from "./rules";
 import { evaluatePosition } from "./status";
 import {
@@ -235,6 +236,8 @@ export function closePieceMenu(): void {
 // 进入编辑模式：记录快照，清除行棋相关状态
 export function startEdit(): void {
   if (edit.active) return;
+  // 回放中进入编辑：先回到实时对局再快照
+  if (state.replay) endReplay();
   cancelAi();
   cancelHint();
   cancelMoveAnimation();

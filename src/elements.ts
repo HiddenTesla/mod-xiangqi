@@ -16,6 +16,10 @@ export const movesEl = requireElement<HTMLElement>("#moves");
 export const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
 export const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 export const hintButton = requireElement<HTMLButtonElement>("#hint-button");
+export const replayBackBtn =
+  requireElement<HTMLButtonElement>("#replay-back");
+export const replayForwardBtn =
+  requireElement<HTMLButtonElement>("#replay-forward");
 export const resultDetailEl = requireElement<HTMLElement>("#game-result");
 export const faviconLink = requireElement<HTMLLinkElement>("#favicon");
 
@@ -25,6 +29,15 @@ export const fenHintEl = requireElement<HTMLElement>("#fen-hint");
 export const fenTextEl = requireElement<HTMLTextAreaElement>("#fen-text");
 export const fenErrorEl = requireElement<HTMLElement>("#fen-error");
 export const fenConfirmBtn = requireElement<HTMLButtonElement>("#fen-confirm");
+
+export const importDialog = requireElement<HTMLDialogElement>("#import-dialog");
+export const importTextEl = requireElement<HTMLTextAreaElement>("#import-text");
+export const importErrorEl = requireElement<HTMLElement>("#import-error");
+export const importResultEl = requireElement<HTMLElement>("#import-result");
+export const importCheckBtn =
+  requireElement<HTMLButtonElement>("#import-check");
+export const importConfirmBtn =
+  requireElement<HTMLButtonElement>("#import-confirm");
 
 export const editPanel = requireElement<HTMLElement>("#edit-panel");
 export const editPalettesEl = requireElement<HTMLElement>(
