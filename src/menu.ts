@@ -18,12 +18,15 @@ import {
   BLACK_CANNON_OPTIONS,
   DEFAULT_BLACK_CANNON_GLYPH,
   DEFAULT_RED_RADICAL,
+  DEFAULT_TRADITIONAL,
   getBlackCannonGlyph,
   getPieceLabel,
   getRedRadical,
+  getTraditional,
   isBlackCannonGlyph,
   setBlackCannonGlyph,
   setRedRadical,
+  setTraditional,
 } from "./glyphs";
 import { render } from "./render";
 import { SIDE_NAMES, state } from "./store";
@@ -153,6 +156,32 @@ function createAppearanceDialog(): AppearanceDialogHandle {
   };
 
   const renderGlyphOptions = (): void => {
+    const traditionalRow = document.createElement("label");
+    traditionalRow.className = "glyph-row";
+
+    const traditionalInput = document.createElement("input");
+    traditionalInput.type = "checkbox";
+    traditionalInput.name = "traditional";
+    traditionalInput.className = "glyph-toggle";
+    traditionalInput.checked = getTraditional();
+
+    const traditionalText = document.createElement("span");
+    traditionalText.className = "glyph-row__label";
+    traditionalText.textContent = "使用繁体字";
+
+    const traditionalPreview = document.createElement("span");
+    traditionalPreview.className = "glyph-row__preview";
+    traditionalPreview.setAttribute("aria-hidden", "true");
+    const syncTraditionalPreview = (): void => {
+      traditionalPreview.textContent = traditionalInput.checked
+        ? "車馬帥將"
+        : "车马帅将";
+    };
+    syncTraditionalPreview();
+    traditionalInput.addEventListener("change", syncTraditionalPreview);
+
+    traditionalRow.append(traditionalInput, traditionalText, traditionalPreview);
+
     const radicalRow = document.createElement("label");
     radicalRow.className = "glyph-row";
 
@@ -170,10 +199,16 @@ function createAppearanceDialog(): AppearanceDialogHandle {
     radicalPreview.className = "glyph-row__preview";
     radicalPreview.setAttribute("aria-hidden", "true");
     const syncRadicalPreview = (): void => {
-      radicalPreview.textContent = radicalInput.checked ? "俥 傌" : "車 馬";
+      const trad = traditionalInput.checked;
+      if (radicalInput.checked) {
+        radicalPreview.textContent = trad ? "俥 傌" : "伡 㐷";
+      } else {
+        radicalPreview.textContent = trad ? "車 馬" : "车 马";
+      }
     };
     syncRadicalPreview();
     radicalInput.addEventListener("change", syncRadicalPreview);
+    traditionalInput.addEventListener("change", syncRadicalPreview);
 
     radicalRow.append(radicalInput, radicalText, radicalPreview);
 
@@ -211,7 +246,7 @@ function createAppearanceDialog(): AppearanceDialogHandle {
     }
 
     cannonRow.append(cannonText, choices);
-    glyphOptionsEl.replaceChildren(radicalRow, cannonRow);
+    glyphOptionsEl.replaceChildren(traditionalRow, radicalRow, cannonRow);
   };
 
   dialog.addEventListener("click", (event) => {
@@ -247,6 +282,10 @@ function createAppearanceDialog(): AppearanceDialogHandle {
       'input[name="red-radical"]',
     );
     if (radicalInput) setRedRadical(radicalInput.checked);
+    const traditionalInput = form.querySelector<HTMLInputElement>(
+      'input[name="traditional"]',
+    );
+    if (traditionalInput) setTraditional(traditionalInput.checked);
     const cannonInput = form.querySelector<HTMLInputElement>(
       'input[name="black-cannon"]:checked',
     );
@@ -268,6 +307,7 @@ function createAppearanceDialog(): AppearanceDialogHandle {
       saveFontId(fontId);
       boardStyleId = applyBoardStyle(DEFAULT_BOARD_STYLE_ID);
       saveBoardStyleId(boardStyleId);
+      setTraditional(DEFAULT_TRADITIONAL);
       setRedRadical(DEFAULT_RED_RADICAL);
       setBlackCannonGlyph(DEFAULT_BLACK_CANNON_GLYPH);
       refreshPieceGlyphs();
