@@ -1,5 +1,6 @@
 // 棋盘几何与初始布局定义。
 // 坐标系统：以「格」为单位归一化，CELL 为每格在 SVG 中的用户单位长度。
+import { getPieceLabel } from "./glyphs";
 import type { Piece, PieceType, Side } from "./types";
 import {
   PIECE_ADVISOR,
@@ -36,28 +37,6 @@ export function toSvgY(row: number): number {
   return Y0 + row * CELL;
 }
 
-const PIECE_LABELS: Record<Side, Record<PieceType, string>> = {
-  red: {
-    general: "帥",
-    advisor: "仕",
-    elephant: "相",
-    // 红方車、馬采用带单人旁的写法
-    horse: "傌",
-    chariot: "俥",
-    cannon: "炮",
-    soldier: "兵",
-  },
-  black: {
-    general: "將",
-    advisor: "士",
-    elephant: "象",
-    horse: "馬",
-    chariot: "車",
-    cannon: "砲",
-    soldier: "卒",
-  },
-};
-
 const SIDE_NAMES: Record<Side, string> = {
   red: "红",
   black: "黑",
@@ -89,7 +68,7 @@ export function createPiece(
     type,
     col,
     row,
-    label: PIECE_LABELS[side][type],
+    label: getPieceLabel(side, type),
     sideName: SIDE_NAMES[side],
   };
 }
@@ -157,9 +136,9 @@ export function createBoardSvg(): string {
 
   layers.push(`<defs>
     <linearGradient id="board-wood" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f4e0b6" />
-      <stop offset="0.55" stop-color="#e9cf9b" />
-      <stop offset="1" stop-color="#d9b77e" />
+      <stop offset="0" class="board__wood-stop board__wood-stop--top" />
+      <stop offset="0.55" class="board__wood-stop board__wood-stop--mid" />
+      <stop offset="1" class="board__wood-stop board__wood-stop--bottom" />
     </linearGradient>
   </defs>`);
 

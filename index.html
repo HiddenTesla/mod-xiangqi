@@ -120,9 +120,9 @@
                 type="button"
                 class="menu__item"
                 role="menuitem"
-                data-action="open-font-dialog"
+                data-action="open-appearance-dialog"
               >
-                字体…
+                棋子和棋盘…
               </button>
             </li>
             <li class="menu__separator" role="separator"></li>
@@ -131,9 +131,9 @@
                 type="button"
                 class="menu__item"
                 role="menuitem"
-                data-action="reset-font"
+                data-action="reset-appearance"
               >
-                恢复默认字体
+                恢复默认外观
               </button>
             </li>
             <li class="menu__separator" role="separator"></li>
@@ -506,16 +506,38 @@
       </main>
     </div>
 
-    <dialog class="dialog" id="font-dialog" aria-labelledby="font-dialog-title">
-      <form class="dialog__form" id="font-form" method="dialog">
-        <h2 class="dialog__title" id="font-dialog-title">字体</h2>
-        <p class="dialog__hint">选择棋子使用的字体，仅使用本机已安装字体。</p>
-        <div
-          class="font-options"
-          id="font-options"
-          role="radiogroup"
-          aria-label="棋子字体"
-        ></div>
+    <dialog
+      class="dialog"
+      id="appearance-dialog"
+      aria-labelledby="appearance-dialog-title"
+    >
+      <form class="dialog__form" id="appearance-form" method="dialog">
+        <h2 class="dialog__title" id="appearance-dialog-title">棋子和棋盘</h2>
+        <p class="dialog__hint">
+          调整棋子字体与棋盘样式，仅使用本机已安装字体。
+        </p>
+        <div class="appearance__section">
+          <h3 class="appearance__title">棋子字体</h3>
+          <div
+            class="font-options"
+            id="font-options"
+            role="radiogroup"
+            aria-label="棋子字体"
+          ></div>
+        </div>
+        <div class="appearance__section">
+          <h3 class="appearance__title">棋子用字</h3>
+          <div class="glyph-options" id="glyph-options"></div>
+        </div>
+        <div class="appearance__section">
+          <h3 class="appearance__title">棋盘样式</h3>
+          <div
+            class="font-options"
+            id="board-options"
+            role="radiogroup"
+            aria-label="棋盘样式"
+          ></div>
+        </div>
         <div class="dialog__actions">
           <button type="submit" class="button" value="cancel">取消</button>
           <button type="submit" class="button button--primary" value="apply">

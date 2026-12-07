@@ -3,6 +3,7 @@ import { createBoardSvg } from "./board";
 import { ARIA, pieceByIdSelector } from "./constants";
 import { boardFlipMenuItem, boardEl } from "./elements";
 import { displayX, displayY } from "./geometry";
+import { getPieceLabel } from "./glyphs";
 import { applyMoveAnimation } from "./move-animation";
 import { formatMove } from "./notation";
 import { render } from "./render";
@@ -60,15 +61,16 @@ export function getDropLayer(): HTMLElement {
 }
 
 export function createPieceEl(piece: Piece): HTMLElement {
+  const label = getPieceLabel(piece.side, piece.type);
   const el = document.createElement("div");
   el.className = `piece piece--${piece.side}`;
-  el.textContent = piece.label;
+  el.textContent = label;
   el.dataset.pieceId = piece.id;
   el.dataset.side = piece.side;
   el.dataset.type = piece.type;
   el.style.left = `${displayX(piece.col)}%`;
   el.style.top = `${displayY(piece.row)}%`;
-  el.title = `${piece.sideName}方${piece.label}`;
+  el.title = `${piece.sideName}方${label}`;
 
   if (isSameCell(state.selected, piece)) {
     el.classList.add("piece--selected");

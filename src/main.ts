@@ -9,6 +9,7 @@ import {
   setSideAi,
 } from "./ai-turn";
 import { setupBoard, toggleBoardFlip } from "./board-view";
+import { applyBoardStyle, getStoredBoardStyleId } from "./board-style";
 import { SELECTOR } from "./constants";
 import {
   handleBoardPointerDown,
@@ -210,6 +211,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 applyFont(getStoredFontId());
+applyBoardStyle(getStoredBoardStyleId());
 setupMenuBar({
   undo: undoMove,
   newGame: openNewGameDialog,

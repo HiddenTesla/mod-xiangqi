@@ -1,4 +1,11 @@
 import { ARIA, CLASS_NAME, MENU_ACTION, SELECTOR } from "./constants";
+import {
+  BOARD_STYLES,
+  DEFAULT_BOARD_STYLE_ID,
+  applyBoardStyle,
+  getStoredBoardStyleId,
+  saveBoardStyleId,
+} from "./board-style";
 import { requireElement } from "./dom";
 import {
   DEFAULT_FONT_ID,
@@ -7,10 +14,56 @@ import {
   getStoredFontId,
   saveFontId,
 } from "./fonts";
+import {
+  BLACK_CANNON_OPTIONS,
+  DEFAULT_BLACK_CANNON_GLYPH,
+  DEFAULT_RED_RADICAL,
+  DEFAULT_TRADITIONAL,
+  getBlackCannonGlyph,
+  getPieceLabel,
+  getRedRadical,
+  getTraditional,
+  isBlackCannonGlyph,
+  setBlackCannonGlyph,
+  setRedRadical,
+  setTraditional,
+} from "./glyphs";
+import { render } from "./render";
+import { SIDE_NAMES, state } from "./store";
+import { SIDE_BLACK, SIDE_RED } from "./types";
+import type { PieceType } from "./types";
 
-interface FontDialogHandle {
+interface AppearanceDialogHandle {
   open(): void;
-  setFont(fontId: string): void;
+  reset(): void;
+}
+
+// 用字方案改变后：重新写入已存在棋子的 label，同步棋盒/右键菜单按钮，并重绘棋盘。
+function refreshPieceGlyphs(): void {
+  for (const row of state.grid) {
+    for (const piece of row) {
+      if (piece) piece.label = getPieceLabel(piece.side, piece.type);
+    }
+  }
+  for (const record of state.history) {
+    const captured = record.captured;
+    if (captured) captured.label = getPieceLabel(captured.side, captured.type);
+  }
+
+  const buttons = document.querySelectorAll<HTMLElement>(
+    ".edit-piece[data-side][data-type]",
+  );
+  for (const button of buttons) {
+    const { side, type } = button.dataset;
+    if (side !== SIDE_RED && side !== SIDE_BLACK) continue;
+    if (!type) continue;
+    const label = getPieceLabel(side, type as PieceType);
+    const suffix = button.closest("#piece-menu") ? "" : "（可拖到棋盘）";
+    button.textContent = label;
+    button.title = `${SIDE_NAMES[side]}${label}${suffix}`;
+  }
+
+  render();
 }
 
 export interface MenuActions {
@@ -28,14 +81,17 @@ export interface MenuActions {
   toggleSound?: () => boolean;
 }
 
-// 字体对话框：打开时渲染候选字体，确认后应用并持久化。
-function createFontDialog(): FontDialogHandle {
-  const dialog = requireElement<HTMLDialogElement>("#font-dialog");
-  const form = requireElement<HTMLFormElement>("#font-form");
-  const optionsEl = requireElement<HTMLElement>("#font-options");
-  let currentId = getStoredFontId();
+// 棋子和棋盘对话框：打开时渲染候选字体与棋盘样式，确认后应用并持久化。
+function createAppearanceDialog(): AppearanceDialogHandle {
+  const dialog = requireElement<HTMLDialogElement>("#appearance-dialog");
+  const form = requireElement<HTMLFormElement>("#appearance-form");
+  const fontOptionsEl = requireElement<HTMLElement>("#font-options");
+  const boardOptionsEl = requireElement<HTMLElement>("#board-options");
+  const glyphOptionsEl = requireElement<HTMLElement>("#glyph-options");
+  let fontId = getStoredFontId();
+  let boardStyleId = getStoredBoardStyleId();
 
-  const renderOptions = (selectedId: string): void => {
+  const renderFontOptions = (selectedId: string): void => {
     const options = PIECE_FONTS.map((font) => {
       const label = document.createElement("label");
       label.className = "font-option";
@@ -48,6 +104,7 @@ function createFontDialog(): FontDialogHandle {
 
       const preview = document.createElement("span");
       preview.className = "font-option__preview";
+      preview.setAttribute("aria-hidden", "true");
       preview.style.fontFamily = font.stack;
       preview.textContent = "車馬帥兵";
 
@@ -62,7 +119,134 @@ function createFontDialog(): FontDialogHandle {
       label.append(input, preview, name, note);
       return label;
     });
-    optionsEl.replaceChildren(...options);
+    fontOptionsEl.replaceChildren(...options);
+  };
+
+  const renderBoardOptions = (selectedId: string): void => {
+    const options = BOARD_STYLES.map((style) => {
+      const label = document.createElement("label");
+      label.className = "font-option";
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "board-style";
+      input.value = style.id;
+      input.checked = style.id === selectedId;
+
+      const preview = document.createElement("span");
+      preview.className = "font-option__preview font-option__preview--board";
+      preview.setAttribute("aria-hidden", "true");
+      preview.style.setProperty("--preview-top", style.background[0]);
+      preview.style.setProperty("--preview-mid", style.background[1]);
+      preview.style.setProperty("--preview-bottom", style.background[2]);
+      preview.style.setProperty("--preview-line", style.line);
+
+      const name = document.createElement("span");
+      name.className = "font-option__name";
+      name.textContent = style.name;
+
+      const note = document.createElement("span");
+      note.className = "font-option__note";
+      note.textContent = style.note;
+
+      label.append(input, preview, name, note);
+      return label;
+    });
+    boardOptionsEl.replaceChildren(...options);
+  };
+
+  const renderGlyphOptions = (): void => {
+    const traditionalRow = document.createElement("label");
+    traditionalRow.className = "glyph-row";
+
+    const traditionalInput = document.createElement("input");
+    traditionalInput.type = "checkbox";
+    traditionalInput.name = "traditional";
+    traditionalInput.className = "glyph-toggle";
+    traditionalInput.checked = getTraditional();
+
+    const traditionalText = document.createElement("span");
+    traditionalText.className = "glyph-row__label";
+    traditionalText.textContent = "使用繁体字";
+
+    const traditionalPreview = document.createElement("span");
+    traditionalPreview.className = "glyph-row__preview";
+    traditionalPreview.setAttribute("aria-hidden", "true");
+    const syncTraditionalPreview = (): void => {
+      traditionalPreview.textContent = traditionalInput.checked
+        ? "車馬帥將"
+        : "车马帅将";
+    };
+    syncTraditionalPreview();
+    traditionalInput.addEventListener("change", syncTraditionalPreview);
+
+    traditionalRow.append(traditionalInput, traditionalText, traditionalPreview);
+
+    const radicalRow = document.createElement("label");
+    radicalRow.className = "glyph-row";
+
+    const radicalInput = document.createElement("input");
+    radicalInput.type = "checkbox";
+    radicalInput.name = "red-radical";
+    radicalInput.className = "glyph-toggle";
+    radicalInput.checked = getRedRadical();
+
+    const radicalText = document.createElement("span");
+    radicalText.className = "glyph-row__label";
+    radicalText.textContent = "红方車馬使用单人旁";
+
+    const radicalPreview = document.createElement("span");
+    radicalPreview.className = "glyph-row__preview";
+    radicalPreview.setAttribute("aria-hidden", "true");
+    const syncRadicalPreview = (): void => {
+      const trad = traditionalInput.checked;
+      if (radicalInput.checked) {
+        radicalPreview.textContent = trad ? "俥 傌" : "伡 㐷";
+      } else {
+        radicalPreview.textContent = trad ? "車 馬" : "车 马";
+      }
+    };
+    syncRadicalPreview();
+    radicalInput.addEventListener("change", syncRadicalPreview);
+    traditionalInput.addEventListener("change", syncRadicalPreview);
+
+    radicalRow.append(radicalInput, radicalText, radicalPreview);
+
+    const cannonRow = document.createElement("div");
+    cannonRow.className = "glyph-row";
+
+    const cannonText = document.createElement("span");
+    cannonText.className = "glyph-row__label";
+    cannonText.textContent = "黑方炮的写法";
+
+    const choices = document.createElement("div");
+    choices.className = "glyph-choices";
+    choices.setAttribute("role", "radiogroup");
+    choices.setAttribute("aria-label", "黑方炮的写法");
+
+    const currentGlyph = getBlackCannonGlyph();
+    for (const option of BLACK_CANNON_OPTIONS) {
+      const choice = document.createElement("label");
+      choice.className = "glyph-choice";
+      choice.title = option.note;
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "black-cannon";
+      input.value = option.id;
+      input.checked = option.id === currentGlyph;
+
+      const char = document.createElement("span");
+      char.className = "glyph-choice__char";
+      char.setAttribute("aria-hidden", "true");
+      char.textContent = option.label;
+
+      choice.append(input, char);
+      choices.append(choice);
+    }
+
+    cannonRow.append(cannonText, choices);
+    glyphOptionsEl.replaceChildren(traditionalRow, radicalRow, cannonRow);
   };
 
   dialog.addEventListener("click", (event) => {
@@ -80,28 +264,59 @@ function createFontDialog(): FontDialogHandle {
 
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "apply") return;
-    const checked = form.querySelector<HTMLInputElement>(
+    const checkedFont = form.querySelector<HTMLInputElement>(
       'input[name="piece-font"]:checked',
     );
-    if (!checked) return;
-    currentId = applyFont(checked.value);
-    saveFontId(currentId);
+    if (checkedFont) {
+      fontId = applyFont(checkedFont.value);
+      saveFontId(fontId);
+    }
+    const checkedBoard = form.querySelector<HTMLInputElement>(
+      'input[name="board-style"]:checked',
+    );
+    if (checkedBoard) {
+      boardStyleId = applyBoardStyle(checkedBoard.value);
+      saveBoardStyleId(boardStyleId);
+    }
+    const radicalInput = form.querySelector<HTMLInputElement>(
+      'input[name="red-radical"]',
+    );
+    if (radicalInput) setRedRadical(radicalInput.checked);
+    const traditionalInput = form.querySelector<HTMLInputElement>(
+      'input[name="traditional"]',
+    );
+    if (traditionalInput) setTraditional(traditionalInput.checked);
+    const cannonInput = form.querySelector<HTMLInputElement>(
+      'input[name="black-cannon"]:checked',
+    );
+    if (cannonInput && isBlackCannonGlyph(cannonInput.value)) {
+      setBlackCannonGlyph(cannonInput.value);
+    }
+    refreshPieceGlyphs();
   });
 
   return {
     open() {
-      renderOptions(currentId);
+      renderFontOptions(fontId);
+      renderBoardOptions(boardStyleId);
+      renderGlyphOptions();
       dialog.showModal();
     },
-    setFont(fontId: string) {
-      currentId = applyFont(fontId);
-      saveFontId(currentId);
+    reset() {
+      fontId = applyFont(DEFAULT_FONT_ID);
+      saveFontId(fontId);
+      boardStyleId = applyBoardStyle(DEFAULT_BOARD_STYLE_ID);
+      saveBoardStyleId(boardStyleId);
+      setTraditional(DEFAULT_TRADITIONAL);
+      setRedRadical(DEFAULT_RED_RADICAL);
+      setBlackCannonGlyph(DEFAULT_BLACK_CANNON_GLYPH);
+      refreshPieceGlyphs();
     },
   };
 }
 
 export function setupMenuBar(actions: MenuActions = {}): void {
-  const fontDialog = createFontDialog();
+  const appearanceDialog = createAppearanceDialog();
   const menubar = requireElement<HTMLElement>(".menubar");
   const items = Array.from(menubar.querySelectorAll<HTMLElement>(".menubar__item"));
 
@@ -231,11 +446,11 @@ export function setupMenuBar(actions: MenuActions = {}): void {
 
     const action = actionEl.dataset.action;
     switch (action) {
-      case MENU_ACTION.openFontDialog:
-        fontDialog.open();
+      case MENU_ACTION.openAppearanceDialog:
+        appearanceDialog.open();
         break;
-      case MENU_ACTION.resetFont:
-        fontDialog.setFont(DEFAULT_FONT_ID);
+      case MENU_ACTION.resetAppearance:
+        appearanceDialog.reset();
         break;
       case MENU_ACTION.undo:
         actions.undo?.();

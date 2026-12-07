@@ -12,8 +12,8 @@ export const MENU_ACTION = {
   flipBoard: "flip-board",
   moveAnimation: "move-animation",
   toggleSound: "toggle-sound",
-  openFontDialog: "open-font-dialog",
-  resetFont: "reset-font",
+  openAppearanceDialog: "open-appearance-dialog",
+  resetAppearance: "reset-appearance",
 } as const;
 
 // 用 classList 切换的状态类
