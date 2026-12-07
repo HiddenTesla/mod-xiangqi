@@ -29,6 +29,20 @@ export function updateStatus(): void {
     return;
   }
 
+  const replay = state.replay;
+  if (replay) {
+    const phase = state.winner
+      ? `${SIDE_NAMES[state.winner]}胜`
+      : state.endReason
+        ? "和棋"
+        : `${SIDE_NAMES[state.turn]}行棋`;
+    statusEl.textContent = `回放 第 ${replay.ply} / ${replay.total} 步 · ${phase}`;
+    statusEl.dataset.turn =
+      state.winner ?? (state.endReason ? "draw" : state.turn);
+    statusEl.dataset.state = "replay";
+    return;
+  }
+
   if (state.thinking) {
     const level = state.ai[state.thinking].level;
     statusEl.textContent = `${SIDE_NAMES[state.thinking]}思考中…（等级 ${level}）`;
@@ -59,9 +73,9 @@ export function updateStatus(): void {
   statusEl.dataset.state = state.check ? "check" : "playing";
 }
 
-// 对局是否已结束（分出胜负或和棋）
+// 对局是否已结束（分出胜负或和棋），回放时同样不接受棋盘走子
 export function isGameOver(): boolean {
-  return state.endReason !== null;
+  return state.endReason !== null || state.replay !== null;
 }
 
 // 终局说明：将杀、困毙、欠行判和等，直接展示在状态栏下方
@@ -127,7 +141,8 @@ function setSideLabel(el: HTMLElement, side: Side): void {
   const modesEl = el.querySelector<HTMLElement>(".board-side__modes");
   if (modesEl) {
     modesEl.setAttribute(ARIA.label, `${SIDE_NAMES[side]}对战方式`);
-    modesEl.hidden = edit.active;
+    // 编辑与回放期间都隐藏人机切换，避免误改设置
+    modesEl.hidden = edit.active || state.replay !== null;
   }
 
   const aiEnabled = state.ai[side].enabled;

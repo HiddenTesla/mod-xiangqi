@@ -900,6 +900,16 @@ body {
   animation: status-thinking 900ms ease-in-out infinite;
 }
 
+/* 回放：静态蓝灰圆点 */
+.game__status[data-state="replay"] {
+  color: #b9c7d3;
+}
+
+.game__status[data-state="replay"]::before {
+  background: #7f9cb5;
+  box-shadow: 0 0 8px rgba(127, 156, 181, 0.6);
+}
+
 @keyframes status-thinking {
   0%,
   100% {
@@ -1409,6 +1419,24 @@ body {
 
 .moves__san {
   white-space: nowrap;
+}
+
+/* 可点击回看的着法 */
+.moves__san[data-ply] {
+  padding: 0 3px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.moves__san[data-ply]:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.moves__san.is-current {
+  color: #ffd98a;
+  background: rgba(255, 217, 138, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 217, 138, 0.35);
 }
 
 .moves__row {

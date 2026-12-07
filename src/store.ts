@@ -28,6 +28,13 @@ export interface Suggestion {
   to: Cell;
 }
 
+// 回放状态：当前显示的是棋谱中第 ply 步之后的局面
+export interface ReplayView {
+  ply: number;
+  // 棋谱总步数
+  total: number;
+}
+
 export interface GameState {
   grid: Grid;
   turn: Side;
@@ -50,6 +57,8 @@ export interface GameState {
   hintLevel: number;
   // AI 推荐的走法（高亮显示，不自动执行）
   suggestion: Suggestion | null;
+  // 回放/回看状态（null 表示正在实时对局）
+  replay: ReplayView | null;
   // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）
   animationLevel: number;
   // 音效开关（默认开启）
@@ -175,6 +184,7 @@ export const state: GameState = {
   thinking: null,
   hintLevel: 6,
   suggestion: null,
+  replay: null,
   animationLevel: readStoredAnimationLevel(),
   soundEnabled: readStoredSoundEnabled(),
 };

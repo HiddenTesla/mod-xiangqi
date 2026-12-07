@@ -8,6 +8,7 @@ import {
   startMoveAnimation,
 } from "./move-animation";
 import { render } from "./render";
+import { endReplay } from "./replay";
 import { isInCheck, otherSide } from "./rules";
 import { evaluatePosition } from "./status";
 import { edit, resetTerminalEffect, state } from "./store";
@@ -83,6 +84,8 @@ function undoLastPly(): boolean {
 // 避免退一步后 AI 立刻把棋走回去。
 export function undoMove(): void {
   if (edit.active) return;
+  // 回放中悔棋：先回到实时对局，再回退一步
+  if (state.replay) endReplay();
   cancelAi();
   cancelHint();
   cancelMoveAnimation();

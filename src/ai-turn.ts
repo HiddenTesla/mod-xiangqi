@@ -377,7 +377,13 @@ export function openAiDialog(): void {
 // 按钮可用性：没有棋谱时不能悔棋；AI 思考或提示计算中禁用提示
 export function updateControls(): void {
   undoButton.hidden = edit.active;
-  undoButton.disabled = edit.active || state.history.length === 0;
+  // 回放期间这个按钮变成「返回当前」
+  undoButton.textContent = state.replay ? "返回当前" : "悔棋";
+  undoButton.title = state.replay
+    ? "结束回放，回到当前局面（Esc）"
+    : "悔棋（Ctrl+Z）";
+  undoButton.disabled =
+    edit.active || (state.replay === null && state.history.length === 0);
 
   hintButton.hidden = edit.active;
   hintButton.disabled =
