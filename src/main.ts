@@ -29,6 +29,7 @@ import {
   updateEditLayout,
 } from "./edit-mode";
 import { setupUnloadGuard } from "./edit-validation";
+import { exportRecord } from "./game-export";
 import {
   checkGameRecord,
   importGameText,
@@ -247,6 +248,7 @@ if (import.meta.env.DEV) {
       endReplay,
       importGame: importGameText,
       checkRecord: checkGameRecord,
+      exportRecord,
     },
   });
 }

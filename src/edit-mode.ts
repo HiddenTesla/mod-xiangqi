@@ -22,15 +22,24 @@ import {
   editSwapBtn,
   editTurnButtons,
   fenConfirmBtn,
+  fenCheckBtn,
   fenDialog,
   fenErrorEl,
+  fenFormatsEl,
   fenHintEl,
+  fenResultEl,
   fenTextEl,
   fenTitleEl,
   gameEl,
   gameMainEl,
 } from "./elements";
 import { parseFen, toFen } from "./fen";
+import {
+  EXPORT_FORMATS,
+  EXPORT_FORMAT_NAMES,
+  exportRecord,
+} from "./game-export";
+import type { ExportFormat } from "./game-export";
 import { clearHintTimer } from "./hint-hover";
 import { cancelMoveAnimation } from "./move-animation";
 import { render } from "./render";
@@ -86,6 +95,7 @@ export function placeEditPiece(
 
 export function setupEditPanel(): void {
   setupEditPalette();
+  setupExportFormats();
 
   editEraseBtn.addEventListener("click", () => {
     edit.brush = { kind: "erase" };
@@ -107,6 +117,8 @@ export function setupEditPanel(): void {
 
   editLoadFenBtn.addEventListener("click", () => openFenDialog("import"));
   editFenInput.addEventListener("focus", () => editFenInput.select());
+  fenCheckBtn.addEventListener("click", handleFenCheck);
+  fenTextEl.addEventListener("input", clearFenMessages);
 
   for (const option of editTurnButtons) {
     option.addEventListener("click", () => {
@@ -470,24 +482,131 @@ type FenMode = "export" | "import";
 
 let fenMode: FenMode = "export";
 let fenButtonTimer = 0;
+// 导出格式：FEN / FEN + 着法 / PGN
+let exportFormat: ExportFormat = "fen";
+const exportFormatButtons: HTMLButtonElement[] = [];
+
+// 标准开局的 FEN，用于判断「标准开局 / 自定义局面」
+const INITIAL_FEN = toFen(createGrid(createInitialPosition()), SIDE_RED);
+
+function clearFenMessages(): void {
+  fenErrorEl.textContent = "";
+  fenErrorEl.hidden = true;
+  fenResultEl.textContent = "";
+  fenResultEl.hidden = true;
+}
+
+// 「校验」成功后的局面摘要（只检查 FEN 格式，与导入一致）
+function describeFen(grid: Grid, turn: Side): string[] {
+  const counts: Record<Side, number> = { [SIDE_RED]: 0, [SIDE_BLACK]: 0 };
+  const generals: Record<Side, number> = { [SIDE_RED]: 0, [SIDE_BLACK]: 0 };
+
+  for (const row of grid) {
+    for (const piece of row) {
+      if (!piece) continue;
+      counts[piece.side] += 1;
+      if (piece.type === PIECE_GENERAL) generals[piece.side] += 1;
+    }
+  }
+
+  const lines = [
+    "✓ FEN 格式有效",
+    `局面：${toFen(grid, turn) === INITIAL_FEN ? "标准开局" : "自定义局面"}`,
+    `走子方：${SIDE_NAMES[turn]}先行`,
+    `棋子：红 ${counts[SIDE_RED]} · 黑 ${counts[SIDE_BLACK]}`,
+  ];
+
+  if (generals[SIDE_RED] === 0) lines.push("注意：没有红方帅");
+  else if (generals[SIDE_RED] > 1) {
+    lines.push(`注意：有 ${generals[SIDE_RED]} 个红方帅`);
+  }
+  if (generals[SIDE_BLACK] === 0) lines.push("注意：没有黑方将");
+  else if (generals[SIDE_BLACK] > 1) {
+    lines.push(`注意：有 ${generals[SIDE_BLACK]} 个黑方将`);
+  }
+
+  return lines;
+}
+
+// 「校验」：只检查 FEN 能否解析，不改变编辑局面
+export function handleFenCheck(): void {
+  if (fenMode !== "import") return;
+  clearFenMessages();
+
+  const result = parseFen(fenTextEl.value);
+  if (!result.ok) {
+    fenErrorEl.textContent = result.error;
+    fenErrorEl.hidden = false;
+    return;
+  }
+
+  fenResultEl.textContent = describeFen(result.grid, result.turn).join("\n");
+  fenResultEl.hidden = false;
+}
+
+function setupExportFormats(): void {
+  for (const format of EXPORT_FORMATS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "moves__style";
+    button.dataset.exportFormat = format;
+    button.textContent = EXPORT_FORMAT_NAMES[format];
+    button.addEventListener("click", () => {
+      exportFormat = format;
+      syncExportFormat();
+    });
+    exportFormatButtons.push(button);
+  }
+  fenFormatsEl.replaceChildren(...exportFormatButtons);
+}
+
+// 编辑局面时棋盘与棋谱不再对应，只允许导出当前局面的 FEN
+function canExportMoves(): boolean {
+  return !edit.active && state.history.length > 0;
+}
+
+// 按当前导出格式重新生成文本并同步按钮状态
+function syncExportFormat(): void {
+  const withMoves = canExportMoves();
+  if (!withMoves && exportFormat !== "fen") exportFormat = "fen";
+
+  for (const button of exportFormatButtons) {
+    const format = button.dataset.exportFormat as ExportFormat;
+    const disabled = format !== "fen" && !withMoves;
+    button.disabled = disabled;
+    button.title = disabled ? "当前没有可导出的着法" : "";
+    button.setAttribute(ARIA.pressed, String(format === exportFormat));
+  }
+
+  fenTextEl.value = exportRecord(exportFormat);
+}
 
 export function openFenDialog(mode: FenMode): void {
   fenMode = mode;
   const exporting = mode === "export";
 
-  fenTitleEl.textContent = exporting ? "导出 FEN" : "从 FEN 输入";
+  fenTitleEl.textContent = exporting ? "导出" : "载入 FEN";
   fenHintEl.textContent = exporting
-    ? "当前局面的 FEN，可复制保存或分享。"
-    : "粘贴 FEN 后点击「导入」，载入当前编辑局面（不做合法性校验）。";
+    ? "选择导出格式后复制，生成的内容都可以直接粘贴回「导入棋谱」。"
+    : "已填入当前编辑局面的 FEN，可修改后点「校验」检查，再点「导入」载入（只接受 FEN，不做合法性校验）。";
+  fenFormatsEl.hidden = !exporting;
+  fenCheckBtn.hidden = exporting;
   fenTextEl.readOnly = exporting;
-  fenTextEl.value = exporting ? toFen(state.grid, state.turn) : "";
-  fenErrorEl.hidden = true;
-  fenErrorEl.textContent = "";
+  // 载入时保留当前局面的 FEN 作为起点，便于在它基础上修改
+  fenTextEl.value = exporting ? "" : toFen(state.grid, state.turn);
+  clearFenMessages();
   fenConfirmBtn.textContent = exporting ? "复制" : "导入";
+
+  if (exporting) syncExportFormat();
 
   fenDialog.showModal();
   fenTextEl.focus();
-  if (exporting) fenTextEl.select();
+  if (exporting) {
+    fenTextEl.select();
+  } else {
+    const end = fenTextEl.value.length;
+    fenTextEl.setSelectionRange(end, end);
+  }
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -512,6 +631,7 @@ export function handleFenConfirm(): void {
     return;
   }
 
+  clearFenMessages();
   const result = parseFen(fenTextEl.value);
   if (!result.ok) {
     fenErrorEl.textContent = result.error;

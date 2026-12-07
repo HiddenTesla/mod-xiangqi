@@ -42,10 +42,14 @@ function cloneRecord(record: MoveRecord): MoveRecord {
   };
 }
 
-// 按棋谱从当前局面倒推，得到开局前的局面
-function findStart(history: MoveRecord[], grid: Grid): ReplayFrame {
+// 按棋谱从当前局面倒推，得到开局前的局面（导出棋谱时也用到）
+export function findStartPosition(
+  history: MoveRecord[],
+  grid: Grid,
+  turn: Side,
+): { grid: Grid; turn: Side } {
   const replay = cloneGrid(grid);
-  let turn = state.turn;
+  let startTurn = turn;
 
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const record = history[i];
@@ -58,15 +62,15 @@ function findStart(history: MoveRecord[], grid: Grid): ReplayFrame {
       piece.row = record.from.row;
       replay[record.from.row][record.from.col] = piece;
     }
-    turn = record.side;
+    startTurn = record.side;
   }
 
-  return { grid: replay, turn };
+  return { grid: replay, turn: startTurn };
 }
 
 // 正向重演一遍，得到开局前以及每一步之后的局面
 function buildFrames(history: MoveRecord[], grid: Grid): ReplayFrame[] {
-  const start = findStart(history, grid);
+  const start = findStartPosition(history, grid, state.turn);
   const result: ReplayFrame[] = [start];
   let current = start.grid;
 
