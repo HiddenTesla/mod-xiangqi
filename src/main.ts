@@ -41,6 +41,8 @@ import {
   editPalettesEl,
   fenConfirmBtn,
   hintButton,
+  replayBackBtn,
+  replayForwardBtn,
   undoButton,
 } from "./elements";
 import { applyFont, getStoredFontId } from "./fonts";
@@ -129,6 +131,18 @@ undoButton.addEventListener("click", () => {
     return;
   }
   undoMove();
+});
+// 回放导航：退一步 / 进一步（未回放时「退」从最后一步的前一步开始）
+replayBackBtn.addEventListener("click", () => {
+  if (state.replay) {
+    previewPly(state.replay.ply - 1);
+    return;
+  }
+  previewPly(state.history.length - 1);
+});
+replayForwardBtn.addEventListener("click", () => {
+  if (!state.replay) return;
+  previewPly(state.replay.ply + 1);
 });
 hintButton.addEventListener("click", requestHint);
 for (const el of [boardSideTopEl, boardSideBottomEl]) {

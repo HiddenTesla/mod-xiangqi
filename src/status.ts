@@ -36,7 +36,7 @@ export function updateStatus(): void {
       : state.endReason
         ? "和棋"
         : `${SIDE_NAMES[state.turn]}行棋`;
-    statusEl.textContent = `回放 第 ${replay.ply} / ${replay.total} 步 · ${phase}`;
+    statusEl.textContent = `回放 ${replay.ply}/${replay.total} · ${phase}`;
     statusEl.dataset.turn =
       state.winner ?? (state.endReason ? "draw" : state.turn);
     statusEl.dataset.state = "replay";

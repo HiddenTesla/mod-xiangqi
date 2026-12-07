@@ -16,6 +16,10 @@ export const movesEl = requireElement<HTMLElement>("#moves");
 export const movesStylesEl = requireElement<HTMLElement>("#moves-styles");
 export const undoButton = requireElement<HTMLButtonElement>("#undo-button");
 export const hintButton = requireElement<HTMLButtonElement>("#hint-button");
+export const replayBackBtn =
+  requireElement<HTMLButtonElement>("#replay-back");
+export const replayForwardBtn =
+  requireElement<HTMLButtonElement>("#replay-forward");
 export const resultDetailEl = requireElement<HTMLElement>("#game-result");
 export const faviconLink = requireElement<HTMLLinkElement>("#favicon");
 

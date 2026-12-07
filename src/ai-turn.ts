@@ -7,6 +7,8 @@ import {
   aiOptionsEl,
   hintButton,
   hintLevelEl,
+  replayBackBtn,
+  replayForwardBtn,
   undoButton,
 } from "./elements";
 import { clearHintTimer } from "./hint-hover";
@@ -393,4 +395,13 @@ export function updateControls(): void {
     isAiSide(state.turn) ||
     hintPending !== null;
   hintButton.title = `提示：让 AI 推荐一步（等级 ${state.hintLevel}），不会落子`;
+
+  // 回放导航：退一步 / 进一步。未回放时「退」从最后一步的前一步开始
+  const canStepBack = state.replay
+    ? state.replay.ply > 0
+    : state.history.length > 0;
+  replayBackBtn.hidden = edit.active;
+  replayBackBtn.disabled = edit.active || !canStepBack;
+  replayForwardBtn.hidden = edit.active;
+  replayForwardBtn.disabled = edit.active || state.replay === null;
 }

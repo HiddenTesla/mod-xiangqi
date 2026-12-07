@@ -1833,6 +1833,11 @@ body {
   border-radius: 7px;
 }
 
+/* 回放导航这类单字按钮：横向内边距更小，避免状态栏换行 */
+.button--nav {
+  padding: 6px 9px;
+}
+
 .button:focus-visible {
   outline: 2px solid #e0b163;
   outline-offset: 2px;

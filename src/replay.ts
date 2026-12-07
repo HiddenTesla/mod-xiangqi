@@ -196,7 +196,9 @@ export function previewPly(ply: number): void {
   if (!frames) return;
 
   const total = frames.length - 1;
-  const target = Math.max(0, Math.min(ply, total));
+  // 已经在最前面（含 imported 棋谱的开局前局面）就不再退
+  if (ply < 0) return;
+  const target = Math.min(ply, total);
   if (target === total || target === state.replay?.ply) {
     endReplay();
     // 回到实时局面后，若轮到 AI 则重新开始思考
