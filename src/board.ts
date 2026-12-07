@@ -157,9 +157,9 @@ export function createBoardSvg(): string {
 
   layers.push(`<defs>
     <linearGradient id="board-wood" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f4e0b6" />
-      <stop offset="0.55" stop-color="#e9cf9b" />
-      <stop offset="1" stop-color="#d9b77e" />
+      <stop offset="0" class="board__wood-stop board__wood-stop--top" />
+      <stop offset="0.55" class="board__wood-stop board__wood-stop--mid" />
+      <stop offset="1" class="board__wood-stop board__wood-stop--bottom" />
     </linearGradient>
   </defs>`);
 

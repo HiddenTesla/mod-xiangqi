@@ -18,9 +18,15 @@ body {
 }
 
 :root {
-  /* 棋子字体，由「显示 → 字体」对话框修改 */
+  /* 棋子字体，由「显示 → 棋子和棋盘」对话框修改 */
   --piece-font: "KaiTi", "STKaiti", "Kaiti SC", "Kaiti TC", "楷体", serif;
   --piece-font-scale: 0.58;
+  /* 棋盘配色，由「显示 → 棋子和棋盘」对话框修改 */
+  --board-bg-top: #f4e0b6;
+  --board-bg-mid: #e9cf9b;
+  --board-bg-bottom: #d9b77e;
+  --board-line: #6f4d26;
+  --board-river: #8a6537;
 }
 
 .app {
@@ -369,20 +375,20 @@ body {
 }
 
 .board__grid line {
-  stroke: #6f4d26;
+  stroke: var(--board-line);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
 
 .board__marks line {
-  stroke: #6f4d26;
+  stroke: var(--board-line);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
 
 .board__frame {
   fill: none;
-  stroke: #6f4d26;
+  stroke: var(--board-line);
   stroke-width: 6;
   stroke-linejoin: round;
 }
@@ -391,8 +397,20 @@ body {
   stroke-width: 3;
 }
 
+.board__wood-stop--top {
+  stop-color: var(--board-bg-top);
+}
+
+.board__wood-stop--mid {
+  stop-color: var(--board-bg-mid);
+}
+
+.board__wood-stop--bottom {
+  stop-color: var(--board-bg-bottom);
+}
+
 .board__river {
-  fill: #8a6537;
+  fill: var(--board-river);
   font-family: "KaiTi", "STKaiti", "Kaiti SC", "SimSun", serif;
   font-size: 56px;
   letter-spacing: 8px;
@@ -1635,6 +1653,75 @@ body {
 .font-option__note {
   font-size: 12px;
   color: #9aa3ad;
+}
+
+/* ---------- 棋子和棋盘对话框 ---------- */
+
+#appearance-form {
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.appearance__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.appearance__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #c9b28a;
+}
+
+/* 棋盘样式的缩略预览：底色渐变 + 网格 + 一枚棋子 */
+.font-option__preview--board {
+  position: relative;
+  height: 54px;
+  margin-bottom: 2px;
+  border-radius: 6px;
+  background: linear-gradient(
+    180deg,
+    var(--preview-top) 0%,
+    var(--preview-mid) 55%,
+    var(--preview-bottom) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+}
+
+.font-option__preview--board::before {
+  content: "";
+  position: absolute;
+  inset: 7px 9px;
+  border: 1px solid var(--preview-line);
+  background-image:
+    linear-gradient(var(--preview-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--preview-line) 1px, transparent 1px);
+  background-size: 16px 18px;
+  opacity: 0.85;
+}
+
+.font-option__preview--board::after {
+  content: "帥";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fdf7e8 0%, #f3e2ba 70%);
+  color: #b02e26;
+  box-shadow:
+    inset 0 0 0 1px #c8a86a,
+    0 1px 2px rgba(0, 0, 0, 0.35);
+  font-family: var(--piece-font);
+  font-size: 13px;
+  line-height: 22px;
+  text-align: center;
 }
 
 .rule-options {

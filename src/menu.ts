@@ -1,4 +1,11 @@
 import { ARIA, CLASS_NAME, MENU_ACTION, SELECTOR } from "./constants";
+import {
+  BOARD_STYLES,
+  DEFAULT_BOARD_STYLE_ID,
+  applyBoardStyle,
+  getStoredBoardStyleId,
+  saveBoardStyleId,
+} from "./board-style";
 import { requireElement } from "./dom";
 import {
   DEFAULT_FONT_ID,
@@ -8,9 +15,9 @@ import {
   saveFontId,
 } from "./fonts";
 
-interface FontDialogHandle {
+interface AppearanceDialogHandle {
   open(): void;
-  setFont(fontId: string): void;
+  reset(): void;
 }
 
 export interface MenuActions {
@@ -28,14 +35,16 @@ export interface MenuActions {
   toggleSound?: () => boolean;
 }
 
-// 字体对话框：打开时渲染候选字体，确认后应用并持久化。
-function createFontDialog(): FontDialogHandle {
-  const dialog = requireElement<HTMLDialogElement>("#font-dialog");
-  const form = requireElement<HTMLFormElement>("#font-form");
-  const optionsEl = requireElement<HTMLElement>("#font-options");
-  let currentId = getStoredFontId();
+// 棋子和棋盘对话框：打开时渲染候选字体与棋盘样式，确认后应用并持久化。
+function createAppearanceDialog(): AppearanceDialogHandle {
+  const dialog = requireElement<HTMLDialogElement>("#appearance-dialog");
+  const form = requireElement<HTMLFormElement>("#appearance-form");
+  const fontOptionsEl = requireElement<HTMLElement>("#font-options");
+  const boardOptionsEl = requireElement<HTMLElement>("#board-options");
+  let fontId = getStoredFontId();
+  let boardStyleId = getStoredBoardStyleId();
 
-  const renderOptions = (selectedId: string): void => {
+  const renderFontOptions = (selectedId: string): void => {
     const options = PIECE_FONTS.map((font) => {
       const label = document.createElement("label");
       label.className = "font-option";
@@ -48,6 +57,7 @@ function createFontDialog(): FontDialogHandle {
 
       const preview = document.createElement("span");
       preview.className = "font-option__preview";
+      preview.setAttribute("aria-hidden", "true");
       preview.style.fontFamily = font.stack;
       preview.textContent = "車馬帥兵";
 
@@ -62,7 +72,40 @@ function createFontDialog(): FontDialogHandle {
       label.append(input, preview, name, note);
       return label;
     });
-    optionsEl.replaceChildren(...options);
+    fontOptionsEl.replaceChildren(...options);
+  };
+
+  const renderBoardOptions = (selectedId: string): void => {
+    const options = BOARD_STYLES.map((style) => {
+      const label = document.createElement("label");
+      label.className = "font-option";
+
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "board-style";
+      input.value = style.id;
+      input.checked = style.id === selectedId;
+
+      const preview = document.createElement("span");
+      preview.className = "font-option__preview font-option__preview--board";
+      preview.setAttribute("aria-hidden", "true");
+      preview.style.setProperty("--preview-top", style.background[0]);
+      preview.style.setProperty("--preview-mid", style.background[1]);
+      preview.style.setProperty("--preview-bottom", style.background[2]);
+      preview.style.setProperty("--preview-line", style.line);
+
+      const name = document.createElement("span");
+      name.className = "font-option__name";
+      name.textContent = style.name;
+
+      const note = document.createElement("span");
+      note.className = "font-option__note";
+      note.textContent = style.note;
+
+      label.append(input, preview, name, note);
+      return label;
+    });
+    boardOptionsEl.replaceChildren(...options);
   };
 
   dialog.addEventListener("click", (event) => {
@@ -80,28 +123,39 @@ function createFontDialog(): FontDialogHandle {
 
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "apply") return;
-    const checked = form.querySelector<HTMLInputElement>(
+    const checkedFont = form.querySelector<HTMLInputElement>(
       'input[name="piece-font"]:checked',
     );
-    if (!checked) return;
-    currentId = applyFont(checked.value);
-    saveFontId(currentId);
+    if (checkedFont) {
+      fontId = applyFont(checkedFont.value);
+      saveFontId(fontId);
+    }
+    const checkedBoard = form.querySelector<HTMLInputElement>(
+      'input[name="board-style"]:checked',
+    );
+    if (checkedBoard) {
+      boardStyleId = applyBoardStyle(checkedBoard.value);
+      saveBoardStyleId(boardStyleId);
+    }
   });
 
   return {
     open() {
-      renderOptions(currentId);
+      renderFontOptions(fontId);
+      renderBoardOptions(boardStyleId);
       dialog.showModal();
     },
-    setFont(fontId: string) {
-      currentId = applyFont(fontId);
-      saveFontId(currentId);
+    reset() {
+      fontId = applyFont(DEFAULT_FONT_ID);
+      saveFontId(fontId);
+      boardStyleId = applyBoardStyle(DEFAULT_BOARD_STYLE_ID);
+      saveBoardStyleId(boardStyleId);
     },
   };
 }
 
 export function setupMenuBar(actions: MenuActions = {}): void {
-  const fontDialog = createFontDialog();
+  const appearanceDialog = createAppearanceDialog();
   const menubar = requireElement<HTMLElement>(".menubar");
   const items = Array.from(menubar.querySelectorAll<HTMLElement>(".menubar__item"));
 
@@ -231,11 +285,11 @@ export function setupMenuBar(actions: MenuActions = {}): void {
 
     const action = actionEl.dataset.action;
     switch (action) {
-      case MENU_ACTION.openFontDialog:
-        fontDialog.open();
+      case MENU_ACTION.openAppearanceDialog:
+        appearanceDialog.open();
         break;
-      case MENU_ACTION.resetFont:
-        fontDialog.setFont(DEFAULT_FONT_ID);
+      case MENU_ACTION.resetAppearance:
+        appearanceDialog.reset();
         break;
       case MENU_ACTION.undo:
         actions.undo?.();
