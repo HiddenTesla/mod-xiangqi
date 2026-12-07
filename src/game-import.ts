@@ -50,6 +50,7 @@ export const RECORD_FORMATS = [
   "startpos-moves",
   "moves",
   "fen",
+  "pgn",
 ] as const;
 
 export type RecordFormat = (typeof RECORD_FORMATS)[number];
@@ -82,6 +83,77 @@ function isFenLike(text: string): boolean {
   const fields = text.split(" ");
   if (fields.length < 2) return false;
   return fields[0].split("/").length === 10;
+}
+
+// PGN 头标签：[Key "Value"]
+const PGN_TAG = /\[\s*([A-Za-z][A-Za-z0-9_]*)\s+"([^"]*)"\s*\]/g;
+const PGN_RESULT = /^(?:1-0|0-1|1\/2-1\/2|\*)$/;
+
+function looksLikePgn(input: string): boolean {
+  return /\[\s*[A-Za-z][A-Za-z0-9_]*\s+"/.test(input);
+}
+
+// 着法的容错写法：H2-F2、h2f2、h2xf2
+function normalizeMoveToken(token: string): string {
+  return token.toLowerCase().replace(/[-x]/g, "");
+}
+
+// PGN：只取 [FEN "…"] 标签与后面的着法，其余标签全部忽略
+function parsePgnRecord(input: string): ParseRecordResult {
+  const tags: { fen?: string } = {};
+  const movetext = input.replace(
+    PGN_TAG,
+    (_match, key: string, value: string) => {
+      if (key.toLowerCase() === "fen") tags.fen = value.trim();
+      return " ";
+    },
+  );
+
+  const parsedFen = parseFen(tags.fen ?? DEFAULT_START_FEN);
+  if (!parsedFen.ok) {
+    return { ok: false, error: `FEN 标签无效：${parsedFen.error}` };
+  }
+
+  const rawTokens = movetext
+    .replace(/\{[^}]*\}/g, " ")
+    .replace(/;[^\n]*/g, " ")
+    .replace(/\d+\s*\.(?:\.\.)?/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token.length > 0 && !PGN_RESULT.test(token));
+
+  const moveTokens: string[] = [];
+  for (let i = 0; i < rawTokens.length; i += 1) {
+    const token = normalizeMoveToken(rawTokens[i]);
+    if (!MOVE_TOKEN.test(token)) {
+      return {
+        ok: false,
+        error: `第 ${i + 1} 个着法（${rawTokens[i]}）无法识别：目前支持 ICCS/UCCI 坐标，如 H2-F2`,
+      };
+    }
+    moveTokens.push(token);
+  }
+
+  const replay = replayMoves(
+    parsedFen.grid,
+    parsedFen.turn,
+    moveTokens,
+    state.rules,
+  );
+  if (!replay.ok) return replay;
+
+  return {
+    ok: true,
+    record: {
+      format: "pgn",
+      startFen: toFen(parsedFen.grid, parsedFen.turn),
+      startTurn: parsedFen.turn,
+      moveTokens,
+      finalGrid: replay.grid,
+      finalTurn: replay.turn,
+      history: replay.history,
+    },
+  };
 }
 
 // 按着法依次走子，同时生成 MoveRecord；任何一步不合法都返回错误
@@ -145,6 +217,7 @@ function replayMoves(
 
 // 识别并解析棋谱文本。
 // 支持的写法：
+//   [FEN "…"] + 着法（PGN，如 1. H2-F2 H7-H2 *）
 //   <FEN> moves h2f2 h7h2 …
 //   fen <FEN> moves …
 //   startpos moves h2f2 …
@@ -153,6 +226,7 @@ function replayMoves(
 export function parseGameRecord(input: string): ParseRecordResult {
   const text = normalize(input);
   if (!text) return { ok: false, error: "请先粘贴棋谱文本" };
+  if (looksLikePgn(input)) return parsePgnRecord(input);
 
   const tokens = text.split(" ");
   const movesIndex = tokens.findIndex(
@@ -189,7 +263,7 @@ export function parseGameRecord(input: string): ParseRecordResult {
     return {
       ok: false,
       error:
-        "无法识别的棋谱格式：请使用「FEN + moves 着法」、「startpos moves 着法」、「只有着法」或纯 FEN",
+        "无法识别的棋谱格式：请使用 PGN、FEN + moves 着法、startpos moves 着法、只有着法或纯 FEN",
     };
   }
 
@@ -281,6 +355,7 @@ const FORMAT_NAMES: Record<RecordFormat, string> = {
   "startpos-moves": "startpos + 着法",
   moves: "仅着法（从标准开局开始）",
   fen: "仅 FEN（没有着法）",
+  pgn: "PGN（ICCS 着法）",
 };
 
 // 最终局面的描述，判定口径与对局中的终局显示一致
