@@ -17,7 +17,7 @@ import { makeMove } from "./moves";
 import { render } from "./render";
 import { getLegalMoves, getMoveHints } from "./rules";
 import { evaluatePosition, isGameOver } from "./status";
-import { cloneGrid, edit, state } from "./store";
+import { cloneGrid, edit, state, syncBoardFlipForAi } from "./store";
 import type { AiConfig, GameRules, Grid, Side } from "./types";
 
 // AI 思考前的短暂延迟，让「思考中」状态先渲染出来
@@ -221,6 +221,8 @@ export function applyAiConfig(config: AiConfig): void {
     red: { ...config.red },
     black: { ...config.black },
   };
+  // AI 执红、玩家执黑时，自动切为红上黑下的视角
+  syncBoardFlipForAi(state.ai);
   render();
   maybeRunAi();
 }

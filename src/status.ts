@@ -1,5 +1,6 @@
 // 对局状态：状态栏、终局说明、页面图标、当前规则面板与红黑标识。
 import {
+  boardFlipMenuItem,
   boardSideBottomEl,
   boardSideTopEl,
   faviconLink,
@@ -127,6 +128,8 @@ export function syncRulesPanel(): void {
 export function syncSideLabels(): void {
   setSideLabel(boardSideTopEl, boardFlipped ? SIDE_RED : SIDE_BLACK);
   setSideLabel(boardSideBottomEl, boardFlipped ? SIDE_BLACK : SIDE_RED);
+  // 勾选态以 boardFlipped 为准：人机设置可能自动翻转视角
+  boardFlipMenuItem.setAttribute(ARIA.checked, String(boardFlipped));
 }
 
 // 棋盘上下标识：红黑位置随翻转对调，并同步该侧的人类/AI 切换
