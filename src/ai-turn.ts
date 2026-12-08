@@ -361,21 +361,28 @@ export function isHintPending(): boolean {
 
 // ---------- 人机设置 ----------
 
-// 对战设置对话框即时生效，新的一局对话框在开始时读取
-const aiSettingsEditor = createAiEditor(aiOptionsEl, applyAiConfig);
+// 对话框里的修改只在点「确定」后生效（取消 / Esc 丢弃）
+const aiSettingsEditor = createAiEditor(aiOptionsEl);
 
-// 提示等级：与双方 AI 等级相互独立，修改后立即生效
-const hintLevelEditor = createHintLevelEditor(hintLevelEl, (level) => {
-  state.hintLevel = level;
-  cancelHint();
-  render();
-});
+// 提示等级：与双方 AI 等级相互独立，同样在「确定」后生效
+const hintLevelEditor = createHintLevelEditor(hintLevelEl);
 
 export function openAiDialog(): void {
   aiSettingsEditor.render(state.ai);
   hintLevelEditor.render(state.hintLevel);
   aiDialog.returnValue = "";
   aiDialog.showModal();
+}
+
+// 对话框关闭时按返回值决定是否应用修改
+// （只有「确定」才应用，避免对话框开着时 AI 就开始走棋）
+export function setupAiDialog(): void {
+  aiDialog.addEventListener("close", () => {
+    if (aiDialog.returnValue !== "confirm") return;
+    // 先写提示等级，再由 applyAiConfig 统一 cancelHint + render
+    state.hintLevel = hintLevelEditor.read();
+    applyAiConfig(aiSettingsEditor.read());
+  });
 }
 
 // 按钮可用性：没有棋谱时不能悔棋；AI 思考或提示计算中禁用提示

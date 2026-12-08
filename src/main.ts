@@ -7,6 +7,7 @@ import {
   openAiDialog,
   requestHint,
   setSideAi,
+  setupAiDialog,
 } from "./ai-turn";
 import { setupBoard, toggleBoardFlip } from "./board-view";
 import { applyBoardStyle, getStoredBoardStyleId } from "./board-style";
@@ -94,6 +95,7 @@ setupPieceMenu();
 setupBoard();
 setupNotationStyles(setNotationStyle);
 setupMovesReplay(previewPly, getReplayView);
+setupAiDialog();
 render();
 syncNotationButtons();
 maybeRunAi();

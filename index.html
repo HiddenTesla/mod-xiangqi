@@ -644,7 +644,7 @@
       <form class="dialog__form" id="ai-form" method="dialog">
         <h2 class="dialog__title" id="ai-dialog-title">人机对战设置</h2>
         <p class="dialog__hint">
-          红黑双方可以各自选择人类或 AI，并单独设置难度。修改立即生效。
+          红黑双方可以各自选择人类或 AI，并单独设置难度。点「确定」后生效。
         </p>
         <div
           class="ai-options"
@@ -659,7 +659,10 @@
           aria-label="提示难度"
         ></div>
         <div class="dialog__actions">
-          <button type="submit" class="button" value="close">关闭</button>
+          <button type="submit" class="button" value="cancel">取消</button>
+          <button type="submit" class="button button--primary" value="confirm">
+            确定
+          </button>
         </div>
       </form>
     </dialog>
