@@ -9,7 +9,7 @@ import {
   statusEl,
 } from "./elements";
 import { ARIA, CLASS_NAME } from "./constants";
-import { findPerpetualCheckLoser } from "./repetition";
+import { findRepetitionOutcome } from "./repetition";
 import { getGameStatus, otherSide } from "./rules";
 import { getActiveRuleNames } from "./rules-ui";
 import {
@@ -24,6 +24,7 @@ import type { Side } from "./types";
 import {
   END_DRAW,
   END_INSUFFICIENT,
+  END_MUTUAL_CHECK,
   END_REPETITION,
   SIDE_BLACK,
   SIDE_RED,
@@ -67,7 +68,11 @@ export function updateStatus(): void {
     return;
   }
 
-  if (state.endReason === END_DRAW || state.endReason === END_INSUFFICIENT) {
+  if (
+    state.endReason === END_DRAW ||
+    state.endReason === END_INSUFFICIENT ||
+    state.endReason === END_MUTUAL_CHECK
+  ) {
     statusEl.textContent = `和棋 · ${END_REASONS[state.endReason]}`;
     statusEl.dataset.turn = "draw";
     statusEl.dataset.state = "over";
@@ -187,12 +192,17 @@ export function evaluatePosition(): void {
     return;
   }
 
-  // 局面仍可继续：当前局面第三次出现时，单方面长将的一方判负。
+  // 局面仍可继续：当前局面第三次出现时按长将规则判定。
   // 回放时 history 只是棋谱的一段，与局面键不对应，跳过判定。
   if (state.replay === null) {
-    const loser = findPerpetualCheckLoser();
-    if (loser) {
-      state.winner = otherSide(loser);
+    const outcome = findRepetitionOutcome();
+    if (outcome?.kind === "draw") {
+      state.winner = null;
+      state.endReason = END_MUTUAL_CHECK;
+      return;
+    }
+    if (outcome?.kind === "loss") {
+      state.winner = otherSide(outcome.loser);
       state.endReason = END_REPETITION;
       return;
     }

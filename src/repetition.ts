@@ -30,10 +30,16 @@ export function buildPositionKeys(
   return keys;
 }
 
-// 当前局面第三次出现时，检查这段重复周期内是否有一方：
-// 每手都在将军，而对方一次也没有将军 —— 是则该方单方面长将，判负。
-// 返回长将方（判负方）；没有可判负的情况返回 null。
-export function findPerpetualCheckLoser(): Side | null {
+// 重复局面的判定结果：判和（双方长将），或判某一方负（单方面长将）
+export type RepetitionOutcome =
+  | { kind: "draw" }
+  | { kind: "loss"; loser: Side };
+
+// 当前局面第三次出现时，检查这段重复周期内的将军情况：
+// - 双方每手都在将军 → 双方长将，判和；
+// - 一方每手将军、对方一次都没有将军 → 该方单方面长将，判负；
+// - 其余情况（如有人将军但不连续）暂不判定。
+export function findRepetitionOutcome(): RepetitionOutcome | null {
   const history = state.history;
   const keys = state.positionKeys;
   // 键与棋谱必须一一对应，否则（回放/导入过程中的中间状态）不判定
@@ -81,7 +87,10 @@ export function findPerpetualCheckLoser(): Side | null {
   const redPlies = pliesOf(SIDE_RED);
   const blackPlies = pliesOf(SIDE_BLACK);
 
-  if (alwaysChecks(redPlies) && neverChecks(blackPlies)) return SIDE_RED;
-  if (alwaysChecks(blackPlies) && neverChecks(redPlies)) return SIDE_BLACK;
+  const redAlways = alwaysChecks(redPlies);
+  const blackAlways = alwaysChecks(blackPlies);
+  if (redAlways && blackAlways) return { kind: "draw" };
+  if (redAlways && neverChecks(blackPlies)) return { kind: "loss", loser: SIDE_RED };
+  if (blackAlways && neverChecks(redPlies)) return { kind: "loss", loser: SIDE_BLACK };
   return null;
 }

@@ -3,7 +3,7 @@ import { boardEl } from "./elements";
 import { displayX, displayY } from "./geometry";
 import { playSound } from "./sound";
 import { MOVE_ANIMATION_DURATIONS, state } from "./store";
-import { END_DRAW, END_INSUFFICIENT } from "./types";
+import { END_DRAW, END_INSUFFICIENT, END_MUTUAL_CHECK } from "./types";
 import type { Cell, Piece } from "./types";
 
 // 行棋动画：起点相对落点的像素偏移 + 已开始的时间
@@ -49,7 +49,9 @@ export function scheduleEndSound(): void {
   window.clearTimeout(endSoundTimer);
   if (!state.soundEnabled) return;
   const kind =
-    endReason === END_DRAW || endReason === END_INSUFFICIENT
+    endReason === END_DRAW ||
+    endReason === END_INSUFFICIENT ||
+    endReason === END_MUTUAL_CHECK
       ? "draw"
       : "checkmate";
   const delay = moveAnimationRemaining() + 200;

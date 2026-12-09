@@ -104,6 +104,7 @@ export const END_REASONS: Record<EndReason, string> = {
   draw: "黑方欠行",
   insufficient: "子力不足",
   repetition: "长将",
+  "mutual-check": "双方长将",
 };
 
 export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
@@ -113,6 +114,7 @@ export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   draw: () => "黑方无子可动（欠行），按自定义规则判和",
   insufficient: () => "双方子力不足，无法将杀或困毙，判和",
   repetition: (loser) => `${SIDE_NAMES[loser]}单方面长将（局面三次重复），判负`,
+  "mutual-check": () => "双方互相长将（局面三次重复），判和",
 };
 
 // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）的耗时（ms）。
