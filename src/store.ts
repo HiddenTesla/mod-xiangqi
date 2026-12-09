@@ -202,6 +202,13 @@ export function setBoardFlipped(value: boolean): void {
   boardFlipped = value;
 }
 
+// 人机设置：视角跟随玩家的执子方（由调用方 render）
+// AI 执红、玩家执黑 → 红上黑下；玩家执红、AI 执黑 → 红下黑上；其余组合不改动
+export function syncBoardFlipForAi(ai: AiConfig): void {
+  if (ai.red.enabled && !ai.black.enabled) boardFlipped = true;
+  else if (!ai.red.enabled && ai.black.enabled) boardFlipped = false;
+}
+
 // 将杀/欠行的锁死特效是否已播过（避免每次重绘重播）
 export let terminalEffectShown = false;
 

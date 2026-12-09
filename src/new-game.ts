@@ -10,7 +10,7 @@ import { render } from "./render";
 import { discardReplay } from "./replay";
 import { createGrid } from "./rules";
 import { createRulesEditor } from "./rules-ui";
-import { resetTerminalEffect, state } from "./store";
+import { resetTerminalEffect, state, syncBoardFlipForAi } from "./store";
 import type { GameState } from "./store";
 import { SIDE_RED } from "./types";
 import type { AiConfig, GameRules } from "./types";
@@ -56,6 +56,8 @@ export function resetGame(
     // 音效开关同样是界面偏好
     soundEnabled: state.soundEnabled,
   } satisfies GameState);
+  // AI 执红、玩家执黑时，新开局自动切为红上黑下的视角
+  syncBoardFlipForAi(state.ai);
   render();
   maybeRunAi();
 }
