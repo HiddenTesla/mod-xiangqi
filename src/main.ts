@@ -56,7 +56,7 @@ import {
   handleBoardMove,
 } from "./interaction";
 import { setupMenuBar } from "./menu";
-import { undoMove } from "./moves";
+import { makeMove, undoMove } from "./moves";
 import {
   setupMovesReplay,
   setupNotationStyles,
@@ -69,6 +69,7 @@ import {
 } from "./new-game";
 import type { NotationStyle } from "./notation";
 import { render } from "./render";
+import { buildPositionKeys } from "./repetition";
 import { endReplay, getReplayView, previewPly } from "./replay";
 import {
   setMoveAnimation,
@@ -238,6 +239,15 @@ if (import.meta.env.DEV) {
       evaluatePosition,
       resetGame,
       undoMove,
+      makeMove,
+      // 摆好自定义局面后重建局面键（测试用）
+      syncPositionKeys: () => {
+        state.positionKeys = buildPositionKeys(
+          state.history,
+          state.grid,
+          state.turn,
+        );
+      },
       startEdit,
       exitEditMode,
       toggleBoardFlip,

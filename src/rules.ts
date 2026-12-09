@@ -84,6 +84,36 @@ export function isInside(col: number, row: number): boolean {
   return col >= 0 && col < COLS && row >= 0 && row < ROWS;
 }
 
+// 局面键里用的字符代号（红黑双方各一套，避免与兵种混淆）
+const SIDE_CODES: Record<Side, string> = {
+  red: "r",
+  black: "b",
+};
+
+const PIECE_CODES: Record<PieceType, string> = {
+  general: "k",
+  advisor: "a",
+  elephant: "e",
+  horse: "n",
+  chariot: "r",
+  cannon: "c",
+  soldier: "p",
+};
+
+// 局面键：行棋方 + 每个交叉点上的棋子。
+// 同方同兵种在同一位置即视为同一局面（重复局面判定用）。
+export function getPositionKey(grid: Grid, turn: Side): string {
+  const cells: string[] = [];
+  for (const row of grid) {
+    for (const piece of row) {
+      cells.push(
+        piece ? SIDE_CODES[piece.side] + PIECE_CODES[piece.type] : "..",
+      );
+    }
+  }
+  return `${SIDE_CODES[turn]}|${cells.join("")}`;
+}
+
 function isPalace(side: Side, col: number, row: number): boolean {
   if (col < 3 || col > 5) return false;
   return side === SIDE_RED ? row >= 7 && row <= 9 : row >= 0 && row <= 2;

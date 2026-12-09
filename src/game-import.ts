@@ -23,6 +23,7 @@ import {
   otherSide,
 } from "./rules";
 import { evaluatePosition } from "./status";
+import { buildPositionKeys } from "./repetition";
 import {
   cloneGrid,
   END_REASONS,
@@ -338,6 +339,8 @@ export function applyGameRecord(record: GameRecord): void {
   state.winner = null;
   state.endReason = null;
   state.replay = null;
+  // 按导入的棋谱重建局面键（供重复局面判定与后续对局使用）
+  state.positionKeys = buildPositionKeys(state.history, state.grid, state.turn);
   // 导入的棋谱用于复盘：双方都先交回人类，避免 AI 立刻续着，
   // 需要时可在棋盘上下标识里重新切回 AI（难度等级保留）
   state.ai = {

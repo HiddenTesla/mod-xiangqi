@@ -9,7 +9,7 @@ import {
 } from "./move-animation";
 import { render } from "./render";
 import { endReplay } from "./replay";
-import { isInCheck, otherSide } from "./rules";
+import { isInCheck, otherSide, getPositionKey } from "./rules";
 import { evaluatePosition } from "./status";
 import { edit, resetTerminalEffect, state } from "./store";
 import { SIDE_BLACK, SIDE_RED, PIECE_GENERAL, END_CAPTURE } from "./types";
@@ -47,6 +47,8 @@ export function makeMove(from: Cell, to: Cell): void {
   state.suggestion = null;
   clearHintTimer();
   state.turn = otherSide(state.turn);
+  // 记录走完后的局面键，供重复局面（三次）判定
+  state.positionKeys.push(getPositionKey(state.grid, state.turn));
 
   if (captured && captured.type === PIECE_GENERAL) {
     // 正常对局中不会出现，作为兜底
@@ -77,6 +79,8 @@ function undoLastPly(): boolean {
   state.turn = record.side;
   state.winner = null;
   state.endReason = null;
+  // 逐步回退局面键（与棋谱保持等长 + 1）
+  state.positionKeys.length = state.history.length + 1;
   return true;
 }
 

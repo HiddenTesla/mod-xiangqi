@@ -44,7 +44,7 @@ import { clearHintTimer } from "./hint-hover";
 import { cancelMoveAnimation } from "./move-animation";
 import { render } from "./render";
 import { endReplay } from "./replay";
-import { createGrid, isInCheck, otherSide } from "./rules";
+import { createGrid, getPositionKey, isInCheck, otherSide } from "./rules";
 import { evaluatePosition } from "./status";
 import {
   boardFlipped,
@@ -272,6 +272,7 @@ export function startEdit(): void {
     winner: state.winner,
     endReason: state.endReason,
     rules: { ...state.rules },
+    positionKeys: [...state.positionKeys],
   };
 
   edit.active = true;
@@ -352,12 +353,15 @@ export function exitEditMode(save: boolean): void {
     state.winner = null;
     state.endReason = null;
     state.check = isInCheck(state.grid, state.turn, state.rules);
+    // 编辑后的局面与旧棋谱无关，局面键从头开始
+    state.positionKeys = [getPositionKey(state.grid, state.turn)];
     // 摆好的局面若先行方已被将死（或欠行判负/判和），立即按终局处理
     evaluatePosition();
   } else if (snapshot) {
     state.grid = snapshot.grid;
     state.turn = snapshot.turn;
     state.history = snapshot.history;
+    state.positionKeys = snapshot.positionKeys;
     state.lastMove = snapshot.lastMove;
     state.check = snapshot.check;
     state.winner = snapshot.winner;

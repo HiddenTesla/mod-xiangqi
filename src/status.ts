@@ -9,6 +9,7 @@ import {
   statusEl,
 } from "./elements";
 import { ARIA, CLASS_NAME } from "./constants";
+import { findPerpetualCheckLoser } from "./repetition";
 import { getGameStatus, otherSide } from "./rules";
 import { getActiveRuleNames } from "./rules-ui";
 import {
@@ -20,7 +21,13 @@ import {
   state,
 } from "./store";
 import type { Side } from "./types";
-import { END_DRAW, END_INSUFFICIENT, SIDE_BLACK, SIDE_RED } from "./types";
+import {
+  END_DRAW,
+  END_INSUFFICIENT,
+  END_REPETITION,
+  SIDE_BLACK,
+  SIDE_RED,
+} from "./types";
 
 export function updateStatus(): void {
   if (edit.active) {
@@ -178,6 +185,17 @@ export function evaluatePosition(): void {
     state.winner = result.winner;
     state.endReason = result.status;
     return;
+  }
+
+  // 局面仍可继续：当前局面第三次出现时，单方面长将的一方判负。
+  // 回放时 history 只是棋谱的一段，与局面键不对应，跳过判定。
+  if (state.replay === null) {
+    const loser = findPerpetualCheckLoser();
+    if (loser) {
+      state.winner = otherSide(loser);
+      state.endReason = END_REPETITION;
+      return;
+    }
   }
 
   // 局面仍可继续：清除可能残留的终局标记（供重新判定时使用）

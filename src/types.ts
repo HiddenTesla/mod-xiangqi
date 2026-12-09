@@ -81,6 +81,7 @@ export const END_CHECKMATE    = "checkmate";
 export const END_STALEMATE    = "stalemate";
 export const END_DRAW         = "draw";
 export const END_INSUFFICIENT = "insufficient";
+export const END_REPETITION   = "repetition";
 
 export const END_REASON_VALUES = [
   END_CAPTURE,
@@ -88,6 +89,7 @@ export const END_REASON_VALUES = [
   END_STALEMATE,
   END_DRAW,
   END_INSUFFICIENT,
+  END_REPETITION,
 ] as const;
 
 // 和棋原因：欠行判和 / 双方子力不足

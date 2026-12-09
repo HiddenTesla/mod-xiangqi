@@ -1,7 +1,7 @@
 // 对局状态、界面标志与共享常量：所有模块共用同一份 state。
 import { createInitialPosition } from "./board";
 import type { NotationStyle } from "./notation";
-import { STANDARD_RULES, createGrid } from "./rules";
+import { STANDARD_RULES, createGrid, getPositionKey } from "./rules";
 import { PIECE_SOLDIER, SIDE_RED } from "./types";
 import type {
   AiConfig,
@@ -59,6 +59,9 @@ export interface GameState {
   suggestion: Suggestion | null;
   // 回放/回看状态（null 表示正在实时对局）
   replay: ReplayView | null;
+  // 每手之后的局面键：positionKeys[i] = 第 i 手走完时的局面（[0] = 开局前），
+  // 与 history 等长 + 1，用于重复局面（三次）判定
+  positionKeys: string[];
   // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）
   animationLevel: number;
   // 音效开关（默认开启）
@@ -80,6 +83,7 @@ export interface EditSnapshot {
   winner: Side | null;
   endReason: EndReason | null;
   rules: GameRules;
+  positionKeys: string[];
 }
 
 export interface EditState {
@@ -99,6 +103,7 @@ export const END_REASONS: Record<EndReason, string> = {
   stalemate: "困毙",
   draw: "黑方欠行",
   insufficient: "子力不足",
+  repetition: "长将",
 };
 
 export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
@@ -107,6 +112,7 @@ export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   stalemate: (loser) => `${SIDE_NAMES[loser]}无子可动，判负（困毙）`,
   draw: () => "黑方无子可动（欠行），按自定义规则判和",
   insufficient: () => "双方子力不足，无法将杀或困毙，判和",
+  repetition: (loser) => `${SIDE_NAMES[loser]}单方面长将（局面三次重复），判负`,
 };
 
 // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）的耗时（ms）。
@@ -185,9 +191,13 @@ export const state: GameState = {
   hintLevel: 6,
   suggestion: null,
   replay: null,
+  positionKeys: [],
   animationLevel: readStoredAnimationLevel(),
   soundEnabled: readStoredSoundEnabled(),
 };
+
+// 开局前的局面键（之后每走一手由 makeMove 追加）
+state.positionKeys.push(getPositionKey(state.grid, state.turn));
 
 export const edit: EditState = {
   active: false,
