@@ -104,7 +104,7 @@ export type EndReason = (typeof END_REASON_VALUES)[number];
 // 一方的对战方式：人类或电脑
 export interface AiSettings {
   enabled: boolean;
-  // 难度等级 1-10，见 src/ai.ts 的 DIFFICULTIES
+  // 难度等级 0-10（0 = 猴子，纯随机），见 src/ai.ts 的 DIFFICULTIES
   level: number;
 }
 

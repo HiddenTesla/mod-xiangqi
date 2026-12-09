@@ -83,6 +83,15 @@ export interface Difficulty {
 
 export const DIFFICULTIES: readonly Difficulty[] = [
   {
+    level: 0,
+    name: "猴子",
+    note: "完全不看棋理，随便挑一步",
+    maxDepth: 0,
+    timeMs: 0,
+    randomRate: 1,
+    variety: 0,
+  },
+  {
     level: 1,
     name: "入门",
     note: "多半随机走子",
@@ -174,15 +183,15 @@ export const DIFFICULTIES: readonly Difficulty[] = [
   },
 ];
 
-export const MIN_LEVEL = 1;
-export const MAX_LEVEL = DIFFICULTIES.length;
+export const MIN_LEVEL = 0;
+export const MAX_LEVEL = DIFFICULTIES.length - 1;
 
 export function getDifficulty(level: number): Difficulty {
   const clamped = Math.min(
     MAX_LEVEL,
     Math.max(MIN_LEVEL, Math.round(level)),
   );
-  return DIFFICULTIES[clamped - 1];
+  return DIFFICULTIES[clamped - MIN_LEVEL];
 }
 
 // ---------- 开局库 ----------
@@ -1342,6 +1351,15 @@ export function findBestMove(
   const difficulty = getDifficulty(level);
   const position = toPosition(grid);
   const rootSide: 1 | -1 = side === SIDE_RED ? 1 : -1;
+
+  // 「猴子」：不搜索、不看开局库，只在全部合法着法里随便挑一步
+  if (difficulty.level === MIN_LEVEL) {
+    const search = new Search(position, rootSide, rules, 0);
+    const legal = search.legalRootMoves();
+    if (legal.length === 0) return null;
+    return decodeMove(legal[Math.floor(Math.random() * legal.length)]);
+  }
+
   const generalFrom = findGeneralSquare(position, rootSide);
   const bookMoves = getOpeningMoves(position, rootSide);
   const search = new Search(
