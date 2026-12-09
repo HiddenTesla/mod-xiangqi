@@ -23,7 +23,7 @@ import {
   otherSide,
 } from "./rules";
 import { evaluatePosition } from "./status";
-import { buildPositionKeys } from "./repetition";
+import { analyzeRepetition, buildPositionKeys } from "./repetition";
 import {
   cloneGrid,
   END_REASONS,
@@ -34,6 +34,8 @@ import {
 import {
   END_DRAW,
   END_INSUFFICIENT,
+  END_MUTUAL_CHECK,
+  END_REPETITION,
   PIECE_GENERAL,
   SIDE_RED,
 } from "./types";
@@ -339,6 +341,7 @@ export function applyGameRecord(record: GameRecord): void {
   state.winner = null;
   state.endReason = null;
   state.replay = null;
+  state.adjudication = false;
   // 按导入的棋谱重建局面键（供重复局面判定与后续对局使用）
   state.positionKeys = buildPositionKeys(state.history, state.grid, state.turn);
   // 导入的棋谱用于复盘：双方都先交回人类，避免 AI 立刻续着，
@@ -365,21 +368,43 @@ const FORMAT_NAMES: Record<RecordFormat, string> = {
 function describeFinal(record: GameRecord): string {
   const result = getGameStatus(record.finalGrid, record.finalTurn, state.rules);
 
-  switch (result.status) {
-    case "draw":
-      return `和棋 · ${
-        END_REASONS[
-          result.reason === "insufficient" ? END_INSUFFICIENT : END_DRAW
-        ]
-      }`;
-    case "checkmate":
-    case "stalemate":
-      return `${SIDE_NAMES[result.winner]}胜 · ${END_REASONS[result.status]}`;
-    case "check":
-      return `${SIDE_NAMES[record.finalTurn]}行棋 · 将军`;
-    default:
-      return `${SIDE_NAMES[record.finalTurn]}行棋`;
+  if (result.status === "draw") {
+    return `和棋 · ${
+      END_REASONS[
+        result.reason === "insufficient" ? END_INSUFFICIENT : END_DRAW
+      ]
+    }`;
   }
+  if (result.status === "checkmate" || result.status === "stalemate") {
+    return `${SIDE_NAMES[result.winner]}胜 · ${END_REASONS[result.status]}`;
+  }
+
+  // 对局尚未结束：检查重复局面（与对局中的自动判定一致）
+  const keys = buildPositionKeys(
+    record.history,
+    record.finalGrid,
+    record.finalTurn,
+  );
+  const analysis = analyzeRepetition(
+    record.history,
+    keys,
+    record.finalGrid,
+    state.rules,
+  );
+  if (analysis.outcome?.kind === "draw") {
+    return `和棋 · ${END_REASONS[END_MUTUAL_CHECK]}`;
+  }
+  if (analysis.outcome?.kind === "loss") {
+    const winner = otherSide(analysis.outcome.loser);
+    return `${SIDE_NAMES[winner]}胜 · ${END_REASONS[END_REPETITION]}`;
+  }
+  if (analysis.triple) {
+    return `重复局面（需裁定）· ${SIDE_NAMES[record.finalTurn]}行棋`;
+  }
+
+  return result.status === "check"
+    ? `${SIDE_NAMES[record.finalTurn]}行棋 · 将军`
+    : `${SIDE_NAMES[record.finalTurn]}行棋`;
 }
 
 // 起始局面的提醒：将/帥数量不标准时给出提示（仍可解析）

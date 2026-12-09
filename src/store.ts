@@ -59,6 +59,8 @@ export interface GameState {
   suggestion: Suggestion | null;
   // 回放/回看状态（null 表示正在实时对局）
   replay: ReplayView | null;
+  // 重复局面待裁定：无法自动判定长将时，由玩家选择红胜 / 黑胜 / 和棋
+  adjudication: boolean;
   // 每手之后的局面键：positionKeys[i] = 第 i 手走完时的局面（[0] = 开局前），
   // 与 history 等长 + 1，用于重复局面（三次）判定
   positionKeys: string[];
@@ -84,6 +86,7 @@ export interface EditSnapshot {
   endReason: EndReason | null;
   rules: GameRules;
   positionKeys: string[];
+  adjudication: boolean;
 }
 
 export interface EditState {
@@ -105,6 +108,8 @@ export const END_REASONS: Record<EndReason, string> = {
   insufficient: "子力不足",
   repetition: "长将",
   "mutual-check": "双方长将",
+  "adjudicated-win": "裁定",
+  "adjudicated-draw": "裁定",
 };
 
 export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
@@ -115,6 +120,9 @@ export const END_DETAILS: Record<EndReason, (loser: Side) => string> = {
   insufficient: () => "双方子力不足，无法将杀或困毙，判和",
   repetition: (loser) => `${SIDE_NAMES[loser]}单方面长将（局面三次重复），判负`,
   "mutual-check": () => "双方互相长将（局面三次重复），判和",
+  "adjudicated-win": (loser) =>
+    `重复局面无法自动判定，经玩家裁定：${SIDE_NAMES[loser]}负`,
+  "adjudicated-draw": () => "重复局面无法自动判定，经玩家裁定为和棋",
 };
 
 // 行棋动画等级：0 = 无动画，1（最慢）～5（最快）的耗时（ms）。
@@ -194,6 +202,7 @@ export const state: GameState = {
   suggestion: null,
   replay: null,
   positionKeys: [],
+  adjudication: false,
   animationLevel: readStoredAnimationLevel(),
   soundEnabled: readStoredSoundEnabled(),
 };

@@ -1,8 +1,8 @@
-// 重复局面（三次）判定：目前只实现单方面长将判负。
+// 重复局面（三次）判定：长将自动判定，其余重复局面交给玩家裁定。
 import { getPositionKey, isInCheck, otherSide, simulateMove } from "./rules";
 import { cloneGrid, state } from "./store";
 import { SIDE_BLACK, SIDE_RED } from "./types";
-import type { Grid, MoveRecord, Side } from "./types";
+import type { GameRules, Grid, MoveRecord, Side } from "./types";
 
 export { getPositionKey };
 
@@ -35,15 +35,27 @@ export type RepetitionOutcome =
   | { kind: "draw" }
   | { kind: "loss"; loser: Side };
 
-// 当前局面第三次出现时，检查这段重复周期内的将军情况：
-// - 双方每手都在将军 → 双方长将，判和；
+export interface RepetitionAnalysis {
+  // 当前局面是否已经出现三次
+  triple: boolean;
+  // 可自动判定的长将结果（null 表示没有长将或无法自动判定）
+  outcome: RepetitionOutcome | null;
+}
+
+// 分析「棋谱末尾局面」是否重复三次，以及重复周期内是否属于长将。
+// 纯函数：实际对局（analyzeCurrentRepetition）与导入棋谱的「校验」共用。
+// - 双方每手都将军 → 双方长将，判和；
 // - 一方每手将军、对方一次都没有将军 → 该方单方面长将，判负；
-// - 其余情况（如有人将军但不连续）暂不判定。
-export function findRepetitionOutcome(): RepetitionOutcome | null {
-  const history = state.history;
-  const keys = state.positionKeys;
+// - 其余三次重复 → triple=true / outcome=null，由玩家裁定。
+export function analyzeRepetition(
+  history: MoveRecord[],
+  keys: string[],
+  grid: Grid,
+  rules: GameRules,
+): RepetitionAnalysis {
+  const none: RepetitionAnalysis = { triple: false, outcome: null };
   // 键与棋谱必须一一对应，否则（回放/导入过程中的中间状态）不判定
-  if (keys.length !== history.length + 1) return null;
+  if (keys.length !== history.length + 1) return none;
 
   const current = keys[keys.length - 1];
   const occurrences: number[] = [];
@@ -51,13 +63,13 @@ export function findRepetitionOutcome(): RepetitionOutcome | null {
     if (keys[i] === current) occurrences.push(i);
   }
   // 出现不足三次：继续对局
-  if (occurrences.length < 3) return null;
+  if (occurrences.length < 3) return none;
 
   const start = occurrences[0];
   const end = keys.length - 1;
 
   // 重建重复周期起点的局面，再逐手重演，记录每一手是否将军
-  let board = cloneGrid(state.grid);
+  let board = cloneGrid(grid);
   for (let i = history.length - 1; i >= start; i--) {
     undoOnBoard(board, history[i]);
   }
@@ -66,7 +78,7 @@ export function findRepetitionOutcome(): RepetitionOutcome | null {
   for (let i = start; i < end; i++) {
     const record = history[i];
     const next = simulateMove(board, record.from, record.to).grid;
-    gaveCheck.push(isInCheck(next, otherSide(record.side), state.rules));
+    gaveCheck.push(isInCheck(next, otherSide(record.side), rules));
     board = next;
   }
 
@@ -86,11 +98,26 @@ export function findRepetitionOutcome(): RepetitionOutcome | null {
 
   const redPlies = pliesOf(SIDE_RED);
   const blackPlies = pliesOf(SIDE_BLACK);
-
   const redAlways = alwaysChecks(redPlies);
   const blackAlways = alwaysChecks(blackPlies);
-  if (redAlways && blackAlways) return { kind: "draw" };
-  if (redAlways && neverChecks(blackPlies)) return { kind: "loss", loser: SIDE_RED };
-  if (blackAlways && neverChecks(redPlies)) return { kind: "loss", loser: SIDE_BLACK };
-  return null;
+
+  const analysis: RepetitionAnalysis = { triple: true, outcome: null };
+  if (redAlways && blackAlways) {
+    analysis.outcome = { kind: "draw" };
+  } else if (redAlways && neverChecks(blackPlies)) {
+    analysis.outcome = { kind: "loss", loser: SIDE_RED };
+  } else if (blackAlways && neverChecks(redPlies)) {
+    analysis.outcome = { kind: "loss", loser: SIDE_BLACK };
+  }
+  return analysis;
+}
+
+// 当前实际对局的重复局面分析
+export function analyzeCurrentRepetition(): RepetitionAnalysis {
+  return analyzeRepetition(
+    state.history,
+    state.positionKeys,
+    state.grid,
+    state.rules,
+  );
 }

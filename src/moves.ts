@@ -106,6 +106,7 @@ export function undoMove(): void {
   state.hint = null;
   state.suggestion = null;
   clearHintTimer();
+  state.adjudication = false;
 
   const previous = state.history[state.history.length - 1];
   state.lastMove = previous

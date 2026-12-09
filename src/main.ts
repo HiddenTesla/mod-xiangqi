@@ -9,6 +9,7 @@ import {
   setSideAi,
   setupAiDialog,
 } from "./ai-turn";
+import { resolveAdjudication, setupAdjudication } from "./adjudication";
 import { setupBoard, toggleBoardFlip } from "./board-view";
 import { applyBoardStyle, getStoredBoardStyleId } from "./board-style";
 import { SELECTOR } from "./constants";
@@ -97,6 +98,7 @@ setupBoard();
 setupNotationStyles(setNotationStyle);
 setupMovesReplay(previewPly, getReplayView);
 setupAiDialog();
+setupAdjudication();
 render();
 syncNotationButtons();
 maybeRunAi();
@@ -248,6 +250,7 @@ if (import.meta.env.DEV) {
           state.turn,
         );
       },
+      resolveAdjudication,
       startEdit,
       exitEditMode,
       toggleBoardFlip,

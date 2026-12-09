@@ -273,6 +273,7 @@ export function startEdit(): void {
     endReason: state.endReason,
     rules: { ...state.rules },
     positionKeys: [...state.positionKeys],
+    adjudication: state.adjudication,
   };
 
   edit.active = true;
@@ -284,6 +285,7 @@ export function startEdit(): void {
   state.check = false;
   state.winner = null;
   state.endReason = null;
+  state.adjudication = false;
 
   gameEl.classList.add("is-editing");
   editPanel.hidden = false;
@@ -352,6 +354,7 @@ export function exitEditMode(save: boolean): void {
     state.hint = null;
     state.winner = null;
     state.endReason = null;
+    state.adjudication = false;
     state.check = isInCheck(state.grid, state.turn, state.rules);
     // 编辑后的局面与旧棋谱无关，局面键从头开始
     state.positionKeys = [getPositionKey(state.grid, state.turn)];
@@ -362,6 +365,7 @@ export function exitEditMode(save: boolean): void {
     state.turn = snapshot.turn;
     state.history = snapshot.history;
     state.positionKeys = snapshot.positionKeys;
+    state.adjudication = snapshot.adjudication;
     state.lastMove = snapshot.lastMove;
     state.check = snapshot.check;
     state.winner = snapshot.winner;

@@ -928,6 +928,17 @@ body {
   box-shadow: 0 0 8px rgba(127, 156, 181, 0.6);
 }
 
+/* 重复局面待裁定：琥珀色呼吸圆点 */
+.game__status[data-state="adjudicate"] {
+  color: #e0c48a;
+}
+
+.game__status[data-state="adjudicate"]::before {
+  background: #e0b163;
+  box-shadow: 0 0 10px rgba(224, 177, 99, 0.6);
+  animation: status-thinking 1400ms ease-in-out infinite;
+}
+
 @keyframes status-thinking {
   0%,
   100% {
@@ -953,6 +964,26 @@ body {
 
 .game__result[hidden] {
   display: none;
+}
+
+/* 重复局面裁定：无法自动判定时，在状态栏下方给出红胜 / 黑胜 / 和棋 */
+.adjudication {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.adjudication[hidden] {
+  display: none;
+}
+
+.adjudication__label {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: #e0c48a;
 }
 
 /* ---------- 编辑棋局面板 ---------- */

@@ -54,6 +54,7 @@ export function resetGame(
     replay: null,
     // 开局前的局面键（之后每走一手由 makeMove 追加）
     positionKeys: [getPositionKey(grid, SIDE_RED)],
+    adjudication: false,
     // 行棋动画等级同样是界面偏好
     animationLevel: state.animationLevel,
     // 音效开关同样是界面偏好

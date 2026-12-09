@@ -488,6 +488,36 @@
                 悔棋
               </button>
               <p class="game__result" id="game-result" role="status" hidden></p>
+              <div
+                class="adjudication"
+                id="adjudication"
+                role="group"
+                aria-label="重复局面裁定"
+                hidden
+              >
+                <span class="adjudication__label">重复局面，请裁定：</span>
+                <button
+                  type="button"
+                  class="button button--small"
+                  data-adjudicate="red"
+                >
+                  红胜
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  data-adjudicate="black"
+                >
+                  黑胜
+                </button>
+                <button
+                  type="button"
+                  class="button button--small"
+                  data-adjudicate="draw"
+                >
+                  和棋
+                </button>
+              </div>
             </div>
           </div>
           <section class="moves" aria-label="棋谱">
