@@ -13,6 +13,7 @@ import {
 import { makeMove } from "./moves";
 import { render } from "./render";
 import { getMoveHints } from "./rules";
+import { playSound } from "./sound";
 import { isGameOver } from "./status";
 import { edit, state } from "./store";
 import type { Cell } from "./types";
@@ -70,6 +71,7 @@ export function handleBoardClick(event: MouseEvent): void {
       if (selected) makeMove(selected, cell);
     } else {
       // 送将走法不执行，但点击可固定高亮攻击者并让其震动
+      if (state.soundEnabled) playSound("illegal");
       showHint(move, true);
     }
     return;
