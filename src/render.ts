@@ -15,6 +15,7 @@ import {
 } from "./edit-ui";
 import { renderMoves } from "./moves-panel";
 import {
+  syncAdjudication,
   syncFavicon,
   syncResult,
   syncRulesPanel,
@@ -30,6 +31,7 @@ export function render(): void {
   updateStatus();
   syncFavicon();
   syncResult();
+  syncAdjudication();
   updateControls();
   syncRulesPanel();
   syncSideLabels();

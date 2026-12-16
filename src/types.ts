@@ -76,11 +76,15 @@ export interface GameRules {
 }
 
 // 终局原因
-export const END_CAPTURE      = "capture";
-export const END_CHECKMATE    = "checkmate";
-export const END_STALEMATE    = "stalemate";
-export const END_DRAW         = "draw";
-export const END_INSUFFICIENT = "insufficient";
+export const END_CAPTURE           = "capture";
+export const END_CHECKMATE         = "checkmate";
+export const END_STALEMATE         = "stalemate";
+export const END_DRAW              = "draw";
+export const END_INSUFFICIENT      = "insufficient";
+export const END_REPETITION        = "repetition";
+export const END_MUTUAL_CHECK      = "mutual-check";
+export const END_ADJUDICATED_WIN   = "adjudicated-win";
+export const END_ADJUDICATED_DRAW  = "adjudicated-draw";
 
 export const END_REASON_VALUES = [
   END_CAPTURE,
@@ -88,6 +92,10 @@ export const END_REASON_VALUES = [
   END_STALEMATE,
   END_DRAW,
   END_INSUFFICIENT,
+  END_REPETITION,
+  END_MUTUAL_CHECK,
+  END_ADJUDICATED_WIN,
+  END_ADJUDICATED_DRAW,
 ] as const;
 
 // 和棋原因：欠行判和 / 双方子力不足
@@ -104,7 +112,7 @@ export type EndReason = (typeof END_REASON_VALUES)[number];
 // 一方的对战方式：人类或电脑
 export interface AiSettings {
   enabled: boolean;
-  // 难度等级 1-10，见 src/ai.ts 的 DIFFICULTIES
+  // 难度等级 0-10（0 = 猴子，纯随机），见 src/ai.ts 的 DIFFICULTIES
   level: number;
 }
 

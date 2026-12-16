@@ -8,9 +8,9 @@ import { clearHintTimer } from "./hint-hover";
 import { cancelMoveAnimation } from "./move-animation";
 import { render } from "./render";
 import { discardReplay } from "./replay";
-import { createGrid } from "./rules";
+import { createGrid, getPositionKey } from "./rules";
 import { createRulesEditor } from "./rules-ui";
-import { resetTerminalEffect, state } from "./store";
+import { resetTerminalEffect, state, syncBoardFlipForAi } from "./store";
 import type { GameState } from "./store";
 import { SIDE_RED } from "./types";
 import type { AiConfig, GameRules } from "./types";
@@ -30,8 +30,9 @@ export function resetGame(
   resetTerminalEffect();
   deactivateEdit();
   discardReplay();
+  const grid = createGrid(createInitialPosition());
   Object.assign(state, {
-    grid: createGrid(createInitialPosition()),
+    grid,
     turn: SIDE_RED,
     selected: null,
     moves: [],
@@ -51,11 +52,16 @@ export function resetGame(
     hintLevel: state.hintLevel,
     suggestion: null,
     replay: null,
+    // 开局前的局面键（之后每走一手由 makeMove 追加）
+    positionKeys: [getPositionKey(grid, SIDE_RED)],
+    adjudication: false,
     // 行棋动画等级同样是界面偏好
     animationLevel: state.animationLevel,
     // 音效开关同样是界面偏好
     soundEnabled: state.soundEnabled,
   } satisfies GameState);
+  // AI 执红、玩家执黑时，新开局自动切为红上黑下的视角
+  syncBoardFlipForAi(state.ai);
   render();
   maybeRunAi();
 }

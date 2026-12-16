@@ -21,6 +21,7 @@ export const replayBackBtn =
 export const replayForwardBtn =
   requireElement<HTMLButtonElement>("#replay-forward");
 export const resultDetailEl = requireElement<HTMLElement>("#game-result");
+export const adjudicationEl = requireElement<HTMLElement>("#adjudication");
 export const faviconLink = requireElement<HTMLLinkElement>("#favicon");
 
 export const fenDialog = requireElement<HTMLDialogElement>("#fen-dialog");
