@@ -2,6 +2,7 @@
 import { boardEl } from "./elements";
 import { displayX, displayY } from "./geometry";
 import { playSound } from "./sound";
+import type { SoundKind } from "./sound";
 import { MOVE_ANIMATION_DURATIONS, state } from "./store";
 import {
   END_ADJUDICATED_DRAW,
@@ -37,7 +38,7 @@ export function cancelMoveAnimation(): void {
 }
 
 // 行棋音效：等棋子落到终点再响（无动画时立即响）
-export function scheduleMoveSound(kind: "move" | "capture"): void {
+export function scheduleMoveSound(kind: SoundKind): void {
   if (!state.soundEnabled) return;
   const delay = moveAnimationRemaining();
   const timer = window.setTimeout(() => {

@@ -38,7 +38,6 @@ export function makeMove(from: Cell, to: Cell): void {
   state.grid[to.row][to.col] = piece;
   // 行棋动画（无动画等级下直接取消）与落子音效
   startMoveAnimation(piece, from, to);
-  scheduleMoveSound(captured ? "capture" : "move");
 
   state.lastMove = { from, to };
   state.selected = null;
@@ -57,6 +56,13 @@ export function makeMove(from: Cell, to: Cell): void {
   } else {
     evaluatePosition();
   }
+  scheduleMoveSound(
+    state.check && state.endReason !== "checkmate"
+      ? "check"
+      : captured
+        ? "capture"
+        : "move",
+  );
   scheduleEndSound();
 
   render();
