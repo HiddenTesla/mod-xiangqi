@@ -421,6 +421,24 @@ function findGeneralSquare(pos: Int8Array, side: 1 | -1): number {
   return -1;
 }
 
+// 低等级随机走子时允许的静态评估落差，超过则视为送吃/明显亏损着法并排除
+const RANDOM_SAFETY_MARGIN = 150;
+
+function pickSafeRandomMove(
+  scored: { move: number; score: number }[],
+): number | null {
+  if (scored.length === 0) return null;
+  let best = -INF;
+  for (const item of scored) {
+    if (item.score > best) best = item.score;
+  }
+  const safe = scored.filter(
+    (item) => best - item.score <= RANDOM_SAFETY_MARGIN,
+  );
+  if (safe.length === 0) return null;
+  return safe[Math.floor(Math.random() * safe.length)].move;
+}
+
 // 在「评分与最佳着法足够接近」的着法里，按接近程度加权随机挑一步。
 // 评分相差不大时未必走 top 1；相差明显时只走最佳着法。
 function pickVariedMove(
@@ -522,7 +540,154 @@ const POSITION_BONUS: Record<number, (row: number, col: number) => number> = {
   },
 };
 
-function evaluatePosition(pos: Int8Array, side: 1 | -1): number {
+// 攻击力评估用的棋子价值（将/帥不参与吃子交换，给一个很高的值）
+const ATTACK_VALUE = [0, 1200, 200, 200, 420, 900, 450, 100];
+const ATTACK_NONE = 1 << 29;
+// 攻击力表复用缓冲：索引 0 = 红方，1 = 黑方
+const ATTACK_MAPS = [new Int32Array(SIZE), new Int32Array(SIZE)];
+// 双方车马炮总价值达到该值时视为开局阶段
+const PHASE_MAJOR_FULL = 5200;
+
+function sideSlot(side: 1 | -1): 0 | 1 {
+  return side === 1 ? 0 : 1;
+}
+
+// 生成某一方所有棋子的「可吃/可保护」格集合：
+// map[格] = 能攻击到该格的最低攻击子价值，ATTACK_NONE 表示没有。
+// 用于评估无根子（被攻击且无保护）和亏换子（有保护但被低价值子攻击）。
+function markAttacks(
+  pos: Int8Array,
+  side: 1 | -1,
+  rules: GameRules,
+): Int32Array {
+  const map = ATTACK_MAPS[sideSlot(side)];
+  map.fill(ATTACK_NONE);
+
+  for (let from = 0; from < SIZE; from++) {
+    const value = pos[from];
+    if (value === 0 || sideOf(value) !== side) continue;
+    const type = value > 0 ? value : -value;
+    const attack = ATTACK_VALUE[type];
+    const row = (from / COLS) | 0;
+    const col = from % COLS;
+    const mark = (toRow: number, toCol: number): void => {
+      const index = toRow * COLS + toCol;
+      if (attack < map[index]) map[index] = attack;
+    };
+
+    switch (type) {
+      case GENERAL:
+        for (const [dr, dc] of ORTHOGONAL_DIRS) {
+          const toRow = row + dr;
+          const toCol = col + dc;
+          if (isInPalace(side, toRow, toCol)) mark(toRow, toCol);
+        }
+        break;
+      case ADVISOR:
+        for (const [dr, dc] of DIAGONAL_DIRS) {
+          const toRow = row + dr;
+          const toCol = col + dc;
+          if (isInPalace(side, toRow, toCol)) mark(toRow, toCol);
+        }
+        break;
+      case ELEPHANT:
+        for (const [dr, dc] of ELEPHANT_STEPS) {
+          const toRow = row + dr;
+          const toCol = col + dc;
+          if (!inBoard(toRow, toCol)) continue;
+          if (side === 1 ? toRow < 5 : toRow > 4) continue;
+          if (pos[(row + dr / 2) * COLS + col + dc / 2] !== 0) continue;
+          mark(toRow, toCol);
+        }
+        break;
+      case HORSE:
+        for (const step of HORSE_STEPS) {
+          const toRow = row + step.dr;
+          const toCol = col + step.dc;
+          if (!inBoard(toRow, toCol)) continue;
+          // 自定义规则：黑马可以忽略马腿
+          if (!(side === -1 && rules.blackHorseFree)) {
+            const legRow = row + step.legDr;
+            const legCol = col + step.legDc;
+            if (pos[legRow * COLS + legCol] !== 0) continue;
+          }
+          mark(toRow, toCol);
+        }
+        break;
+      case CHARIOT:
+        for (const [dr, dc] of ORTHOGONAL_DIRS) {
+          let toRow = row + dr;
+          let toCol = col + dc;
+          while (inBoard(toRow, toCol)) {
+            mark(toRow, toCol);
+            if (pos[toRow * COLS + toCol] !== 0) break;
+            toRow += dr;
+            toCol += dc;
+          }
+        }
+        break;
+      case CANNON:
+        for (const [dr, dc] of ORTHOGONAL_DIRS) {
+          let toRow = row + dr;
+          let toCol = col + dc;
+          // 找到炮架
+          while (inBoard(toRow, toCol) && pos[toRow * COLS + toCol] === 0) {
+            toRow += dr;
+            toCol += dc;
+          }
+          if (!inBoard(toRow, toCol)) continue;
+          // 越过炮架后第一个棋子格才是炮能攻击/保护的格
+          toRow += dr;
+          toCol += dc;
+          while (inBoard(toRow, toCol) && pos[toRow * COLS + toCol] === 0) {
+            toRow += dr;
+            toCol += dc;
+          }
+          if (inBoard(toRow, toCol)) mark(toRow, toCol);
+        }
+        break;
+      case SOLDIER: {
+        const forward = side === 1 ? -1 : 1;
+        const forwardRow = row + forward;
+        if (forwardRow >= 0 && forwardRow < ROWS) mark(forwardRow, col);
+        const crossed = side === 1 ? row <= 4 : row >= 5;
+        if (crossed) {
+          if (col > 0) mark(row, col - 1);
+          if (col + 1 < COLS) mark(row, col + 1);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return map;
+}
+
+function evaluatePosition(
+  pos: Int8Array,
+  side: 1 | -1,
+  rules: GameRules,
+  includeThreats = false,
+): number {
+  // 先统计双方车马炮总价值，判断开局/残局阶段
+  let redMajor = 0;
+  let blackMajor = 0;
+  for (let index = 0; index < SIZE; index++) {
+    const value = pos[index];
+    if (!value) continue;
+    const type = value > 0 ? value : -value;
+    if (type === HORSE || type === CHARIOT || type === CANNON) {
+      if (value > 0) redMajor += VALUES[type];
+      else blackMajor += VALUES[type];
+    }
+  }
+  const majorTotal = redMajor + blackMajor;
+  const phase = Math.min(1, majorTotal / PHASE_MAJOR_FULL);
+  const late = 1 - phase;
+  // 残局兵价值更高
+  const soldierBonus = 80 * late;
+
   let score = 0;
   for (let index = 0; index < SIZE; index++) {
     const value = pos[index];
@@ -532,10 +697,55 @@ function evaluatePosition(pos: Int8Array, side: 1 | -1): number {
     const col = index % COLS;
     const red = value > 0;
     const tableRow = red ? row : ROWS - 1 - row;
-    const pieceValue = VALUES[type] + POSITION_BONUS[type](tableRow, col);
+    let pieceValue = VALUES[type] + POSITION_BONUS[type](tableRow, col);
+    if (type === SOLDIER) pieceValue += soldierBonus;
     score += red ? pieceValue : -pieceValue;
   }
-  return side === 1 ? score : -score;
+  score = side === 1 ? score : -score;
+  // 常规搜索/静态搜索的吃子着法已经能体现子力得失；这里若再惩罚行棋方
+  // 自己的受攻棋子，会把本可在下一手逃走的子误判为已丢（且导致偶奇深度评分振荡），
+  // 因此只在根节点安全筛选（给刚走完的一方使用）时启用。
+  if (!includeThreats) return score;
+
+  const enemyMap = markAttacks(pos, side === 1 ? -1 : 1, rules);
+  const ownMap = markAttacks(pos, side, rules);
+  const enemyMajor = side === 1 ? blackMajor : redMajor;
+  // 对方大子越多，己方仕相越关键；对方无进攻子力时仕相价值降低
+  const defenseWeight = 0.3 + 0.7 * Math.min(1, enemyMajor / 1600);
+
+  let threatLoss = 0;
+  for (let index = 0; index < SIZE; index++) {
+    const value = pos[index];
+    if (value === 0 || sideOf(value) !== side) continue;
+    const type = value > 0 ? value : -value;
+    if (type === GENERAL) continue;
+
+    const cheapestAttacker = enemyMap[index];
+    if (cheapestAttacker >= ATTACK_NONE) continue;
+    const defended = ownMap[index] < ATTACK_NONE;
+
+    let pieceValue = VALUES[type];
+    let weight = 1;
+    if (type === SOLDIER) {
+      const row = (index / COLS) | 0;
+      const crossed = side === 1 ? row <= 4 : row >= 5;
+      pieceValue += soldierBonus;
+      // 开局兵较轻，残局兵按大子级别对待
+      weight = (0.55 + 0.45 * late) * (crossed ? 1 : 0.6);
+    } else if (type === ADVISOR || type === ELEPHANT) {
+      weight = defenseWeight;
+    } else if (type === HORSE || type === CANNON) {
+      weight = 0.95;
+    }
+
+    // 无根子：被吃则整子损失；有根子：交换后净损失 = 子价值 - 对方攻击子价值
+    const loss = defended
+      ? Math.max(0, pieceValue - cheapestAttacker) * weight
+      : pieceValue * weight;
+    threatLoss += loss;
+  }
+
+  return score - threatLoss;
 }
 
 // ---------- Zobrist / 置换表 ----------
@@ -1035,6 +1245,22 @@ class Search {
     return legal;
   }
 
+  // 对根节点每个合法着法做一次静态安全评估（走后按己方视角计算悬挂子损失），
+  // 供低等级随机走子时过滤直接送吃的着法。
+  rootSafetyScores(moves: number[]): { move: number; score: number }[] {
+    const side = this.rootSide;
+    const results: { move: number; score: number }[] = [];
+    for (const move of moves) {
+      this.make(move, 0);
+      results.push({
+        move,
+        score: evaluatePosition(this.pos, side, this.rules, true),
+      });
+      this.unmake(move, 0);
+    }
+    return results;
+  }
+
   // 对给定着法逐个搜索，返回同深度的精确分（供开局库内部比较使用）
   moveScores(moves: number[], depth: number): { move: number; score: number }[] {
     if (depth <= 0) return [];
@@ -1200,7 +1426,9 @@ class Search {
     }
 
     const side = this.sideAt(ply);
-    if (ply >= MAX_PLY - 2) return evaluatePosition(this.pos, side);
+    if (ply >= MAX_PLY - 2) {
+      return evaluatePosition(this.pos, side, this.rules);
+    }
 
     const inCheck = this.isChecked(side);
     if (depth <= 0) {
@@ -1296,9 +1524,8 @@ class Search {
     if ((this.nodes & 1023) === 0 && performance.now() >= this.deadline) {
       throw ABORT;
     }
-
     const side = this.sideAt(ply);
-    const stand = evaluatePosition(this.pos, side);
+    const stand = evaluatePosition(this.pos, side, this.rules);
     if (stand >= beta) return stand;
     if (stand > alpha) alpha = stand;
     if (ply >= MAX_PLY - 2) return stand;
@@ -1393,7 +1620,10 @@ export function findBestMove(
 
   let chosen = legal[0];
   if (difficulty.randomRate > 0 && Math.random() < difficulty.randomRate) {
-    chosen = legal[Math.floor(Math.random() * legal.length)];
+    const safety = search.rootSafetyScores(legal);
+    chosen =
+      pickSafeRandomMove(safety) ??
+      legal[Math.floor(Math.random() * legal.length)];
   } else {
     const result = search.iterate(difficulty.maxDepth);
     if (result.move !== 0) chosen = result.move;
