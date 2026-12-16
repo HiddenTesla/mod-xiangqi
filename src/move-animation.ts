@@ -22,29 +22,29 @@ interface MoveAnimationState {
 
 // 正在播放的行棋动画（渲染时据此让移动的棋子从起点滑到落点）
 let moveAnimation: MoveAnimationState | null = null;
-// 等待动画结束后再响的落子声
-let moveSoundTimer = 0;
+// 等待动画结束后再响的落子声；每步独立排期，避免快速连续行棋吞音效
+const moveSoundTimers = new Set<number>();
 // 终局判定音效（将杀 / 和棋）
 let endSoundTimer = 0;
 
 // 取消未播完的行棋动画（悔棋、重开、编辑等场景）
 export function cancelMoveAnimation(): void {
   moveAnimation = null;
-  window.clearTimeout(moveSoundTimer);
-  moveSoundTimer = 0;
+  for (const timer of moveSoundTimers) window.clearTimeout(timer);
+  moveSoundTimers.clear();
   window.clearTimeout(endSoundTimer);
   endSoundTimer = 0;
 }
 
 // 行棋音效：等棋子落到终点再响（无动画时立即响）
 export function scheduleMoveSound(kind: "move" | "capture"): void {
-  window.clearTimeout(moveSoundTimer);
   if (!state.soundEnabled) return;
   const delay = moveAnimationRemaining();
-  moveSoundTimer = window.setTimeout(() => {
-    moveSoundTimer = 0;
+  const timer = window.setTimeout(() => {
+    moveSoundTimers.delete(timer);
     if (state.soundEnabled) playSound(kind);
   }, delay);
+  moveSoundTimers.add(timer);
 }
 
 // 终局音效：将杀（含困毙）与和棋各一种，紧跟在落子声之后
@@ -78,7 +78,7 @@ export function moveAnimationRemaining(): number {
 export function startMoveAnimation(piece: Piece, from: Cell, to: Cell): void {
   const duration = MOVE_ANIMATION_DURATIONS[state.animationLevel] ?? 0;
   if (duration <= 0) {
-    cancelMoveAnimation();
+    moveAnimation = null;
     return;
   }
   const rect = boardEl.getBoundingClientRect();
@@ -99,7 +99,7 @@ export function applyMoveAnimation(el: HTMLElement, piece: Piece): void {
 
   const remaining = moveAnimationRemaining();
   if (remaining <= 0) {
-    cancelMoveAnimation();
+    moveAnimation = null;
     return;
   }
 
