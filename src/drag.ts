@@ -8,6 +8,7 @@ import { clearHintTimer, showHint } from "./hint-hover";
 import { selectPiece } from "./interaction";
 import { makeMove } from "./moves";
 import { render } from "./render";
+import { playSound } from "./sound";
 import { isGameOver } from "./status";
 import { edit, isSameCell, state } from "./store";
 import { SIDE_BLACK, SIDE_RED } from "./types";
@@ -249,6 +250,7 @@ export function handlePointerEnd(event: PointerEvent): void {
     makeMove(drag.source.from, cell);
   } else {
     // 与点击送将点位一致：仅提示并震动，不执行
+    if (state.soundEnabled) playSound("illegal");
     showHint(move, true);
   }
 }
