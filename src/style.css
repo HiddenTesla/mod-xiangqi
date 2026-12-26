@@ -634,6 +634,16 @@ body {
   color: #22262b;
 }
 
+/* 中立棋子：不属于红黑任何一方（俑可被吃，墩不可被吃） */
+.piece--neutral {
+  color: #3d6b63;
+}
+
+/* 俑（可被吃）：内圈用虚线，暗示可被吃掉 */
+.piece--neutral[data-type="yong"]::after {
+  border-style: dashed;
+}
+
 /* 被吃子的目标棋子：红圈提示 */
 .piece--capture::before {
   content: "";
@@ -1256,6 +1266,10 @@ body {
   color: #22262b;
 }
 
+.edit-piece--neutral {
+  color: #3d6b63;
+}
+
 .edit-piece:hover {
   transform: translateY(-1px);
 }
@@ -1355,16 +1369,24 @@ body {
   gap: 4px;
 }
 
-/* 与棋盘一致：标准视图黑方在上，翻转后红方在上 */
+/* 与棋盘一致：标准视图黑上红下、中立居中；翻转后红上黑下 */
 .piece-menu__row--black {
   order: 1;
 }
 
-.piece-menu__row--red {
+.piece-menu__row--neutral {
   order: 2;
 }
 
+.piece-menu__row--red {
+  order: 3;
+}
+
 .piece-menu.is-flipped .piece-menu__row--black {
+  order: 3;
+}
+
+.piece-menu.is-flipped .piece-menu__row--neutral {
   order: 2;
 }
 
@@ -1378,7 +1400,7 @@ body {
 }
 
 .piece-menu__erase {
-  order: 3;
+  order: 4;
   appearance: none;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;

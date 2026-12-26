@@ -1,6 +1,6 @@
 // 记谱底层：中文记谱、WXF 标准记谱与 ICCS/UCCI 坐标，按需渲染。
 // 内部行号 row 0 为黑方底线、row 9 为红方底线；ICCS/UCCI 坐标的 rank = 9 - row（a0 = 红方左底角）。
-import { SIDE_RED } from "./types";
+import { SIDE_NEUTRAL, SIDE_RED } from "./types";
 import {
   PIECE_ADVISOR,
   PIECE_CANNON,
@@ -9,12 +9,19 @@ import {
   PIECE_GENERAL,
   PIECE_SOLDIER,
 } from "./types";
-import type { Cell, Grid, MoveRecord, Piece, PieceType, Side } from "./types";
+import type {
+  Cell,
+  Grid,
+  MoveRecord,
+  PlayerPiece,
+  PlayerPieceType,
+  Side,
+} from "./types";
 
 const FILES = "abcdefghi";
 
 // 棋子字母沿用 UCCI/FEN 习惯
-export const PIECE_LETTERS: Record<PieceType, string> = {
+export const PIECE_LETTERS: Record<PlayerPieceType, string> = {
   general: "K",
   advisor: "A",
   elephant: "B",
@@ -25,12 +32,13 @@ export const PIECE_LETTERS: Record<PieceType, string> = {
 };
 
 // 车、炮、兵/卒、将/帅按步数记；马、相/象、仕/士按目的路数记。
-const STEP_COUNT_PIECES: ReadonlySet<PieceType> = new Set<PieceType>([
-  PIECE_GENERAL,
-  PIECE_CHARIOT,
-  PIECE_CANNON,
-  PIECE_SOLDIER,
-]);
+const STEP_COUNT_PIECES: ReadonlySet<PlayerPieceType> =
+  new Set<PlayerPieceType>([
+    PIECE_GENERAL,
+    PIECE_CHARIOT,
+    PIECE_CANNON,
+    PIECE_SOLDIER,
+  ]);
 
 // 棋谱可选的渲染方式
 // chinese：中文记谱，黑方用全角数字（规范显示）；chineseHalf：中文记谱，黑方用半角数字
@@ -52,7 +60,7 @@ export const NOTATION_STYLES: readonly NotationStyle[] = [
 ];
 
 // 中文记谱的棋子名称（车/马/炮两面同字，帅/将、仕/士、相/象、兵/卒区分）
-const CN_PIECE_NAMES: Record<Side, Record<PieceType, string>> = {
+const CN_PIECE_NAMES: Record<Side, Record<PlayerPieceType, string>> = {
   red: {
     general: "帅",
     advisor: "仕",
@@ -115,11 +123,20 @@ function numeral(side: Side, value: number, halfWidth = false): string {
 }
 
 // 同一路上同方同兵种的棋子，按「前 → 后」排序（靠近对方底线者为前）
-function sameFileLine(piece: Piece, grid: Grid, col: number): Piece[] {
-  const line: Piece[] = [];
+function sameFileLine(
+  piece: PlayerPiece,
+  grid: Grid,
+  col: number,
+): PlayerPiece[] {
+  const line: PlayerPiece[] = [];
   for (const row of grid) {
     const other = row[col];
-    if (other && other.side === piece.side && other.type === piece.type) {
+    if (
+      other &&
+      other.side !== SIDE_NEUTRAL &&
+      other.side === piece.side &&
+      other.type === piece.type
+    ) {
       line.push(other);
     }
   }
@@ -129,7 +146,7 @@ function sameFileLine(piece: Piece, grid: Grid, col: number): Piece[] {
 }
 
 // 仕/相 在同一路上不需要前/后：能退的一定在前，能进的一定在后，动作字已能区分
-function needsOrderPrefix(type: PieceType): boolean {
+function needsOrderPrefix(type: PlayerPieceType): boolean {
   return type !== PIECE_ADVISOR && type !== PIECE_ELEPHANT;
 }
 
@@ -149,11 +166,16 @@ function wxfOrderPrefix(lineSize: number, index: number): string {
 
 // 其他路上是否也有两个以上同方同兵种的棋子：
 // 此时「前/后」无法定位是哪一路，必须同时报出起点路数（如「前兵三进一」）
-function hasDuplicateOtherLine(piece: Piece, grid: Grid): boolean {
+function hasDuplicateOtherLine(piece: PlayerPiece, grid: Grid): boolean {
   const counts = new Map<number, number>();
   for (const row of grid) {
     for (const other of row) {
-      if (!other || other.side !== piece.side || other.type !== piece.type) {
+      if (
+        !other ||
+        other.side === SIDE_NEUTRAL ||
+        other.side !== piece.side ||
+        other.type !== piece.type
+      ) {
         continue;
       }
       counts.set(other.col, (counts.get(other.col) ?? 0) + 1);
@@ -173,7 +195,11 @@ interface MoveGeometry {
   value: number;
 }
 
-function describeGeometry(piece: Piece, from: Cell, to: Cell): MoveGeometry {
+function describeGeometry(
+  piece: PlayerPiece,
+  from: Cell,
+  to: Cell,
+): MoveGeometry {
   const side = piece.side;
   const dRow = to.row - from.row;
   // 红方朝行号减小的方向前进，黑方相反
@@ -210,7 +236,7 @@ export interface FormattedMove {
 
 export function formatMove(
   grid: Grid,
-  piece: Piece,
+  piece: PlayerPiece,
   from: Cell,
   to: Cell,
 ): FormattedMove {
@@ -269,9 +295,10 @@ export function formatHistory(
       replay[record.from.row][record.from.col] = piece;
     }
 
-    moves[i] = piece
-      ? formatMove(replay, piece, record.from, record.to)
-      : { chinese: "", chineseHalf: "", wxf: "", uci: "" };
+    moves[i] =
+      piece && piece.side !== SIDE_NEUTRAL
+        ? formatMove(replay, piece, record.from, record.to)
+        : { chinese: "", chineseHalf: "", wxf: "", uci: "" };
   }
 
   return moves;

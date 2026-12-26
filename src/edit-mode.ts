@@ -54,8 +54,25 @@ import {
   SIDE_NAMES,
   state,
 } from "./store";
-import { PIECE_GENERAL, PIECE_TYPES, SIDE_BLACK, SIDE_RED } from "./types";
-import type { Cell, Grid, PieceType, Side } from "./types";
+import {
+  NEUTRAL_PIECE_TYPES,
+  PIECE_DUN,
+  PIECE_GENERAL,
+  PIECE_TYPES,
+  PIECE_YONG,
+  SIDE_BLACK,
+  SIDE_NEUTRAL,
+  SIDE_RED,
+} from "./types";
+import type {
+  Cell,
+  Grid,
+  NeutralPieceType,
+  PieceSide,
+  PieceType,
+  PlayerPieceType,
+  Side,
+} from "./types";
 
 let editPieceSeq = 0;
 
@@ -66,13 +83,11 @@ export function editCell(cell: Cell, forceErase = false): void {
   if (forceErase || brush.kind === "erase") {
     state.grid[cell.row][cell.col] = null;
   } else {
-    state.grid[cell.row][cell.col] = createPiece(
-      brush.side,
-      brush.type,
-      cell.col,
-      cell.row,
-      `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
-    );
+    const id = `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`;
+    state.grid[cell.row][cell.col] =
+      brush.side === SIDE_NEUTRAL
+        ? createPiece(SIDE_NEUTRAL, brush.type, cell.col, cell.row, id)
+        : createPiece(brush.side, brush.type, cell.col, cell.row, id);
   }
   render();
 }
@@ -80,16 +95,20 @@ export function editCell(cell: Cell, forceErase = false): void {
 // 在交叉点放置指定棋子（右键菜单 / 棋盒拖放共用），不做合法性校验
 export function placeEditPiece(
   cell: Cell,
-  side: Side,
+  side: PieceSide,
   type: PieceType,
 ): void {
-  state.grid[cell.row][cell.col] = createPiece(
-    side,
-    type,
-    cell.col,
-    cell.row,
-    `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`,
-  );
+  const id = `${PIECE_ID_PREFIX.edit}${++editPieceSeq}`;
+  state.grid[cell.row][cell.col] =
+    side === SIDE_NEUTRAL
+      ? createPiece(
+          SIDE_NEUTRAL,
+          type as NeutralPieceType,
+          cell.col,
+          cell.row,
+          id,
+        )
+      : createPiece(side, type as PlayerPieceType, cell.col, cell.row, id);
   render();
 }
 
@@ -161,27 +180,60 @@ export function setupPieceMenu(): void {
   menu.hidden = true;
   menu.addEventListener("contextmenu", (event) => event.preventDefault());
 
+  const addPieceButton = (
+    row: HTMLElement,
+    side: PieceSide,
+    type: PieceType,
+    label: string,
+    title: string,
+  ): void => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `edit-piece edit-piece--${side}`;
+    button.textContent = label;
+    button.title = title;
+    button.dataset.side = side;
+    button.dataset.type = type;
+    button.addEventListener("click", () => {
+      if (!pieceMenuCell) return;
+      placeEditPiece(pieceMenuCell, side, type);
+      closePieceMenu();
+    });
+    row.append(button);
+  };
+
   // 黑方在上、红方在下，与棋盘/棋盒顺序一致（翻转时由 CSS 反转）
   for (const side of [SIDE_BLACK, SIDE_RED] as const) {
     const row = document.createElement("div");
     row.className = `piece-menu__row piece-menu__row--${side}`;
     for (const type of PIECE_TYPES) {
       const { label } = createPiece(side, type, 0, 0, PIECE_ID_PREFIX.menu);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = `edit-piece edit-piece--${side}`;
-      button.textContent = label;
-      button.title = `${SIDE_NAMES[side]}${label}`;
-      button.dataset.side = side;
-      button.dataset.type = type;
-      button.addEventListener("click", () => {
-        if (!pieceMenuCell) return;
-        placeEditPiece(pieceMenuCell, side, type);
-        closePieceMenu();
-      });
-      row.append(button);
+      addPieceButton(row, side, type, label, `${SIDE_NAMES[side]}${label}`);
     }
     menu.append(row);
+
+    // 中立棋子在红黑之间单独占一行
+    if (side === SIDE_BLACK) {
+      const neutralRow = document.createElement("div");
+      neutralRow.className = "piece-menu__row piece-menu__row--neutral";
+      for (const type of NEUTRAL_PIECE_TYPES) {
+        const { label } = createPiece(
+          SIDE_NEUTRAL,
+          type,
+          0,
+          0,
+          PIECE_ID_PREFIX.menu,
+        );
+        addPieceButton(
+          neutralRow,
+          SIDE_NEUTRAL,
+          type,
+          label,
+          type === PIECE_YONG ? "俑·中立，可被双方吃掉" : "墩·中立，不可被吃",
+        );
+      }
+      menu.append(neutralRow);
+    }
   }
 
   const erase = document.createElement("button");
@@ -451,13 +503,23 @@ function swapSides(): void {
       if (!piece) continue;
       const targetRow = ROWS - 1 - row;
       const targetCol = COLS - 1 - col;
-      next[targetRow][targetCol] = createPiece(
-        otherSide(piece.side),
-        piece.type,
-        targetCol,
-        targetRow,
-        piece.id,
-      );
+      // 中立棋子不换边，只随棋盘一起旋转 180°
+      next[targetRow][targetCol] =
+        piece.side === SIDE_NEUTRAL
+          ? createPiece(
+              SIDE_NEUTRAL,
+              piece.type,
+              targetCol,
+              targetRow,
+              piece.id,
+            )
+          : createPiece(
+              otherSide(piece.side),
+              piece.type,
+              targetCol,
+              targetRow,
+              piece.id,
+            );
     }
   }
 
@@ -508,20 +570,33 @@ function clearFenMessages(): void {
 function describeFen(grid: Grid, turn: Side): string[] {
   const counts: Record<Side, number> = { [SIDE_RED]: 0, [SIDE_BLACK]: 0 };
   const generals: Record<Side, number> = { [SIDE_RED]: 0, [SIDE_BLACK]: 0 };
+  const neutrals: Record<NeutralPieceType, number> = {
+    [PIECE_YONG]: 0,
+    [PIECE_DUN]: 0,
+  };
 
   for (const row of grid) {
     for (const piece of row) {
       if (!piece) continue;
+      if (piece.side === SIDE_NEUTRAL) {
+        neutrals[piece.type] += 1;
+        continue;
+      }
       counts[piece.side] += 1;
       if (piece.type === PIECE_GENERAL) generals[piece.side] += 1;
     }
   }
 
+  const neutralTotal = neutrals[PIECE_YONG] + neutrals[PIECE_DUN];
   const lines = [
     "✓ FEN 格式有效",
     `局面：${toFen(grid, turn) === INITIAL_FEN ? "标准开局" : "自定义局面"}`,
     `走子方：${SIDE_NAMES[turn]}先行`,
-    `棋子：红 ${counts[SIDE_RED]} · 黑 ${counts[SIDE_BLACK]}`,
+    `棋子：红 ${counts[SIDE_RED]} · 黑 ${counts[SIDE_BLACK]}${
+      neutralTotal > 0
+        ? ` · 中立 俑 ${neutrals[PIECE_YONG]} 墩 ${neutrals[PIECE_DUN]}`
+        : ""
+    }`,
   ];
 
   if (generals[SIDE_RED] === 0) lines.push("注意：没有红方帅");

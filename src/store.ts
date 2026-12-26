@@ -2,7 +2,7 @@
 import { createInitialPosition } from "./board";
 import type { NotationStyle } from "./notation";
 import { STANDARD_RULES, createGrid, getPositionKey } from "./rules";
-import { PIECE_SOLDIER, SIDE_RED } from "./types";
+import { PIECE_SOLDIER, SIDE_NEUTRAL, SIDE_RED } from "./types";
 import type {
   AiConfig,
   Attacker,
@@ -12,7 +12,8 @@ import type {
   Grid,
   MoveHint,
   MoveRecord,
-  PieceType,
+  NeutralPieceType,
+  PlayerPieceType,
   Side,
 } from "./types";
 
@@ -70,9 +71,10 @@ export interface GameState {
   soundEnabled: boolean;
 }
 
-// 编辑局面时使用的画笔：放置指定棋子，或橡皮擦
+// 编辑局面时使用的画笔：放置指定棋子（含中立棋子），或橡皮擦
 export type EditBrush =
-  | { kind: "piece"; side: Side; type: PieceType }
+  | { kind: "piece"; side: Side; type: PlayerPieceType }
+  | { kind: "piece"; side: typeof SIDE_NEUTRAL; type: NeutralPieceType }
   | { kind: "erase" };
 
 // 进入编辑前的局面快照，用于「取消」恢复

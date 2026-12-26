@@ -1,6 +1,6 @@
 // 走法生成与局面判定。
 import { COLS, ROWS } from "./board";
-import { SIDE_BLACK, SIDE_RED, SIDES } from "./types";
+import { SIDE_BLACK, SIDE_NEUTRAL, SIDE_RED, SIDES } from "./types";
 import {
   PIECE_CANNON,
   PIECE_CHARIOT,
@@ -8,6 +8,7 @@ import {
   PIECE_GENERAL,
   PIECE_HORSE,
   PIECE_SOLDIER,
+  PIECE_YONG,
   END_INSUFFICIENT,
   END_STALEMATE,
 } from "./types";
@@ -20,7 +21,10 @@ import type {
   Move,
   MoveHint,
   Piece,
+  PieceSide,
   PieceType,
+  PlayerPiece,
+  PlayerPieceType,
   Side,
 } from "./types";
 
@@ -33,7 +37,7 @@ export const STANDARD_RULES: GameRules = {
 
 type MoveGenerator = (
   grid: Grid,
-  piece: Piece,
+  piece: PlayerPiece,
   rules: GameRules,
 ) => Move[];
 
@@ -85,9 +89,10 @@ export function isInside(col: number, row: number): boolean {
 }
 
 // 局面键里用的字符代号（红黑双方各一套，避免与兵种混淆）
-const SIDE_CODES: Record<Side, string> = {
+const SIDE_CODES: Record<PieceSide, string> = {
   red: "r",
   black: "b",
+  neutral: "n",
 };
 
 const PIECE_CODES: Record<PieceType, string> = {
@@ -98,6 +103,8 @@ const PIECE_CODES: Record<PieceType, string> = {
   chariot: "r",
   cannon: "c",
   soldier: "p",
+  yong: "y",
+  dun: "d",
 };
 
 // 局面键：行棋方 + 每个交叉点上的棋子。
@@ -123,13 +130,17 @@ function isOwnHalf(side: Side, row: number): boolean {
   return side === SIDE_RED ? row >= 5 : row <= 4;
 }
 
-function isEnemy(piece: Piece, target: Piece | null): boolean {
-  return target !== null && target.side !== piece.side;
+// 可吃目标：对方棋子，或可被双方吃掉的中立棋子「俑」；
+// 不可被吃的中立棋子「墩」只能挡路/当炮架，不能作为吃子目标。
+function isEnemy(piece: PlayerPiece, target: Piece | null): boolean {
+  if (!target) return false;
+  if (target.side === SIDE_NEUTRAL) return target.type === PIECE_YONG;
+  return target.side !== piece.side;
 }
 
 function addMove(
   moves: Move[],
-  piece: Piece,
+  piece: PlayerPiece,
   target: Piece | null,
   col: number,
   row: number,
@@ -137,7 +148,7 @@ function addMove(
   moves.push({ col, row, capture: isEnemy(piece, target) });
 }
 
-function chariotMoves(grid: Grid, piece: Piece): Move[] {
+function chariotMoves(grid: Grid, piece: PlayerPiece): Move[] {
   const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     let col = piece.col + dx;
@@ -157,7 +168,7 @@ function chariotMoves(grid: Grid, piece: Piece): Move[] {
   return moves;
 }
 
-function horseMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
+function horseMoves(grid: Grid, piece: PlayerPiece, rules: GameRules): Move[] {
   const moves: Move[] = [];
   // 自定义规则：黑马可以忽略马腿（但目标格仍需在盘内）
   const ignoreLeg = piece.side === SIDE_BLACK && rules.blackHorseFree;
@@ -174,13 +185,13 @@ function horseMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
     }
 
     const target = grid[row][col];
-    if (target && target.side === piece.side) continue;
+    if (target && !isEnemy(piece, target)) continue;
     addMove(moves, piece, target, col, row);
   }
   return moves;
 }
 
-function elephantMoves(grid: Grid, piece: Piece): Move[] {
+function elephantMoves(grid: Grid, piece: PlayerPiece): Move[] {
   const moves: Move[] = [];
   for (const step of ELEPHANT_STEPS) {
     const col = piece.col + step.dx;
@@ -192,13 +203,13 @@ function elephantMoves(grid: Grid, piece: Piece): Move[] {
     if (eye) continue;
 
     const target = grid[row][col];
-    if (target && target.side === piece.side) continue;
+    if (target && !isEnemy(piece, target)) continue;
     addMove(moves, piece, target, col, row);
   }
   return moves;
 }
 
-function advisorMoves(grid: Grid, piece: Piece): Move[] {
+function advisorMoves(grid: Grid, piece: PlayerPiece): Move[] {
   const moves: Move[] = [];
   for (const [dx, dy] of DIAGONAL_DIRS) {
     const col = piece.col + dx;
@@ -206,13 +217,13 @@ function advisorMoves(grid: Grid, piece: Piece): Move[] {
     if (!isPalace(piece.side, col, row)) continue;
 
     const target = grid[row][col];
-    if (target && target.side === piece.side) continue;
+    if (target && !isEnemy(piece, target)) continue;
     addMove(moves, piece, target, col, row);
   }
   return moves;
 }
 
-function generalMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
+function generalMoves(grid: Grid, piece: PlayerPiece, rules: GameRules): Move[] {
   const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     const col = piece.col + dx;
@@ -220,7 +231,7 @@ function generalMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
     if (!isPalace(piece.side, col, row)) continue;
 
     const target = grid[row][col];
-    if (target && target.side === piece.side) continue;
+    if (target && !isEnemy(piece, target)) continue;
     addMove(moves, piece, target, col, row);
   }
 
@@ -245,7 +256,7 @@ function generalMoves(grid: Grid, piece: Piece, rules: GameRules): Move[] {
   return moves;
 }
 
-function cannonMoves(grid: Grid, piece: Piece): Move[] {
+function cannonMoves(grid: Grid, piece: PlayerPiece): Move[] {
   const moves: Move[] = [];
   for (const [dx, dy] of ORTHOGONAL_DIRS) {
     let col = piece.col + dx;
@@ -275,7 +286,7 @@ function cannonMoves(grid: Grid, piece: Piece): Move[] {
   return moves;
 }
 
-function soldierMoves(grid: Grid, piece: Piece): Move[] {
+function soldierMoves(grid: Grid, piece: PlayerPiece): Move[] {
   const moves: Move[] = [];
   const forward = piece.side === SIDE_RED ? -1 : 1;
   const steps: [number, number][] = [[0, forward]];
@@ -290,13 +301,13 @@ function soldierMoves(grid: Grid, piece: Piece): Move[] {
     if (!isInside(col, row)) continue;
 
     const target = grid[row][col];
-    if (target && target.side === piece.side) continue;
+    if (target && !isEnemy(piece, target)) continue;
     addMove(moves, piece, target, col, row);
   }
   return moves;
 }
 
-const MOVE_GENERATORS: Record<PieceType, MoveGenerator> = {
+const MOVE_GENERATORS: Record<PlayerPieceType, MoveGenerator> = {
   chariot: chariotMoves,
   horse: horseMoves,
   elephant: elephantMoves,
@@ -306,12 +317,13 @@ const MOVE_GENERATORS: Record<PieceType, MoveGenerator> = {
   soldier: soldierMoves,
 };
 
-// 返回 [{ col, row, capture }]
+// 返回 [{ col, row, capture }]；中立棋子不能移动，始终返回空数组
 export function getMoves(
   grid: Grid,
   piece: Piece,
   rules: GameRules = STANDARD_RULES,
 ): Move[] {
+  if (piece.side === SIDE_NEUTRAL) return [];
   return MOVE_GENERATORS[piece.type](grid, piece, rules);
 }
 
@@ -360,7 +372,9 @@ export function findCheckers(
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
-      if (!piece || piece.side === side) continue;
+      if (!piece || piece.side === SIDE_NEUTRAL || piece.side === side) {
+        continue;
+      }
 
       const attacks = MOVE_GENERATORS[piece.type](grid, piece, rules);
       const hitsGeneral = attacks.some(
@@ -391,7 +405,7 @@ export function isInCheck(
 // 该步走完后自家是否会被将军（送将 / 被将而不解将）
 export function wouldLeaveInCheck(
   grid: Grid,
-  piece: Piece,
+  piece: PlayerPiece,
   to: Cell,
   rules: GameRules = STANDARD_RULES,
 ): boolean {
@@ -409,7 +423,8 @@ export function getMoveHints(
   piece: Piece,
   rules: GameRules = STANDARD_RULES,
 ): MoveHint[] {
-  return getMoves(grid, piece, rules).map((move) => ({
+  if (piece.side === SIDE_NEUTRAL) return [];
+  return MOVE_GENERATORS[piece.type](grid, piece, rules).map((move) => ({
     ...move,
     legal: !wouldLeaveInCheck(grid, piece, move, rules),
   }));
@@ -432,7 +447,9 @@ export function hasAnyLegalMove(
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
-      if (!piece || piece.side !== side) continue;
+      if (!piece || piece.side === SIDE_NEUTRAL || piece.side !== side) {
+        continue;
+      }
       if (getLegalMoves(grid, piece, rules).length > 0) return true;
     }
   }
@@ -461,10 +478,13 @@ export function isStandardElephantPoint(
 // 3) 同 2，但另一方除将外只有若干底兵。
 // （炮方的相若存在必须位于标准象位，否则可形成炮架将杀；相的数量不计。）
 export function hasInsufficientMaterial(grid: Grid): boolean {
-  const bySide: Record<Side, Piece[]> = { red: [], black: [] };
+  const bySide: Record<Side, PlayerPiece[]> = { red: [], black: [] };
   for (const row of grid) {
     for (const piece of row) {
-      if (piece) bySide[piece.side].push(piece);
+      if (!piece) continue;
+      // 中立棋子可能充当炮架（墩）或阻塞点，无法套用标准子力不足判定
+      if (piece.side === SIDE_NEUTRAL) return false;
+      bySide[piece.side].push(piece);
     }
   }
 
@@ -477,7 +497,7 @@ export function hasInsufficientMaterial(grid: Grid): boolean {
   }
 
   // 单炮方：无车马兵仕，恰好一门炮；相须在标准象位
-  const isCannonSide = (pieces: Piece[]): boolean => {
+  const isCannonSide = (pieces: PlayerPiece[]): boolean => {
     if (pieces.filter((piece) => piece.type === PIECE_CANNON).length !== 1) {
       return false;
     }
@@ -497,7 +517,7 @@ export function hasInsufficientMaterial(grid: Grid): boolean {
 
   // 另一方：只剩将/帥，可有若干底兵（不能有别子）
   const isLoneGeneralWithBottomSoldiers = (
-    pieces: Piece[],
+    pieces: PlayerPiece[],
     side: Side,
   ): boolean => {
     const baseline = side === SIDE_RED ? 0 : ROWS - 1;

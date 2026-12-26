@@ -8,7 +8,7 @@ import {
   otherSide,
 } from "./rules";
 import { SIDE_NAMES, state } from "./store";
-import { SIDES, SIDE_RED } from "./types";
+import { SIDE_NEUTRAL, SIDES, SIDE_RED } from "./types";
 import {
   PIECE_ADVISOR,
   PIECE_CANNON,
@@ -18,7 +18,7 @@ import {
   PIECE_HORSE,
   PIECE_SOLDIER,
 } from "./types";
-import type { Grid, PieceType, Side } from "./types";
+import type { Grid, PlayerPieceType, Side } from "./types";
 // 编辑局面的合法性提示：将/帥数量与「先行方不能照将对方」
 export function getEditIssues(): string[] {
   const issues: string[] = [];
@@ -27,7 +27,13 @@ export function getEditIssues(): string[] {
   let blackGenerals = 0;
   for (const row of state.grid) {
     for (const piece of row) {
-      if (piece?.type !== PIECE_GENERAL) continue;
+      if (
+        !piece ||
+        piece.side === SIDE_NEUTRAL ||
+        piece.type !== PIECE_GENERAL
+      ) {
+        continue;
+      }
       if (piece.side === SIDE_RED) redGenerals += 1;
       else blackGenerals += 1;
     }
@@ -45,7 +51,7 @@ export function getEditIssues(): string[] {
 
 // ---------- soft 检查：子力数量与仕相/兵卒位置（仅提示非标，不阻止完成） ----------
 
-const SOFT_LIMITS: { type: PieceType; limit: number }[] = [
+const SOFT_LIMITS: { type: PlayerPieceType; limit: number }[] = [
   { type: PIECE_ADVISOR, limit: 2 },
   { type: PIECE_ELEPHANT, limit: 2 },
   { type: PIECE_HORSE, limit: 2 },
@@ -95,7 +101,7 @@ function isSoldierFile(col: number): boolean {
 
 export function getSoftIssues(): string[] {
   const issues: string[] = [];
-  const counts: Record<Side, Partial<Record<PieceType, number>>> = {
+  const counts: Record<Side, Partial<Record<PlayerPieceType, number>>> = {
     red: {},
     black: {},
   };
@@ -116,7 +122,7 @@ export function getSoftIssues(): string[] {
   for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
       const piece = state.grid[row][col];
-      if (!piece) continue;
+      if (!piece || piece.side === SIDE_NEUTRAL) continue;
       const { side, type } = piece;
       counts[side][type] = (counts[side][type] ?? 0) + 1;
 
@@ -166,7 +172,7 @@ export function getSoftIssues(): string[] {
       issues.push(`${SIDE_NAMES[side]}${label}超过 ${limit} 个`);
     }
 
-    const labelOf = (type: PieceType): string =>
+    const labelOf = (type: PlayerPieceType): string =>
       createPiece(side, type, 0, 0, PIECE_ID_PREFIX.soft).label;
     const advisorLabel = labelOf(PIECE_ADVISOR);
     const elephantLabel = labelOf(PIECE_ELEPHANT);

@@ -2,10 +2,14 @@
 
 export const SIDE_RED   = "red";
 export const SIDE_BLACK = "black";
+// 中立：不属于红黑任何一方
+export const SIDE_NEUTRAL = "neutral";
 // 行棋方顺序：红先黑后
 export const SIDES = [SIDE_RED, SIDE_BLACK] as const;
 
 export type Side = (typeof SIDES)[number];
+// 棋子的归属：红方、黑方或中立
+export type PieceSide = Side | typeof SIDE_NEUTRAL;
 
 // 兵种
 export const PIECE_GENERAL  = "general";
@@ -27,17 +31,46 @@ export const PIECE_TYPES = [
   PIECE_SOLDIER,
 ] as const;
 
-export type PieceType = (typeof PIECE_TYPES)[number];
+export type PlayerPieceType = (typeof PIECE_TYPES)[number];
 
-export interface Piece {
+// 中立棋子：不能移动，但会占点、挡路、当炮架、蹩马腿
+// 俑：可被双方吃掉，吃后从棋盘移除
+// 墩：不可被吃，永远占据该点
+export const PIECE_YONG = "yong";
+export const PIECE_DUN  = "dun";
+export const NEUTRAL_PIECE_TYPES = [PIECE_YONG, PIECE_DUN] as const;
+
+export type NeutralPieceType = (typeof NEUTRAL_PIECE_TYPES)[number];
+
+// 全部兵种（含中立）
+export const ALL_PIECE_TYPES = [
+  ...PIECE_TYPES,
+  ...NEUTRAL_PIECE_TYPES,
+] as const;
+
+export type PieceType = (typeof ALL_PIECE_TYPES)[number];
+
+interface PieceBase {
   id: string;
-  side: Side;
-  type: PieceType;
   col: number;
   row: number;
   label: string;
   sideName: string;
 }
+
+// 红黑双方的棋子
+export interface PlayerPiece extends PieceBase {
+  side: Side;
+  type: PlayerPieceType;
+}
+
+// 中立棋子
+export interface NeutralPiece extends PieceBase {
+  side: typeof SIDE_NEUTRAL;
+  type: NeutralPieceType;
+}
+
+export type Piece = PlayerPiece | NeutralPiece;
 
 export interface Cell {
   col: number;
@@ -60,7 +93,7 @@ export interface MoveHint extends Move {
 
 export interface Attacker {
   id: string;
-  type: PieceType;
+  type: PlayerPieceType;
   col: number;
   row: number;
 }
@@ -126,7 +159,7 @@ export interface AiConfig {
 // 记谱文本不在这里存，由 formatHistory() 回放局面后按所选记谱方式渲染。
 export interface MoveRecord {
   side: Side;
-  type: PieceType;
+  type: PlayerPieceType;
   from: Cell;
   to: Cell;
   captured: Piece | null;

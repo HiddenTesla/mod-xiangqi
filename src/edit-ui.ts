@@ -8,6 +8,7 @@ import {
   editFlipBtn,
   editNoticeEl,
   editPaletteBlack,
+  editPaletteNeutral,
   editPaletteRed,
   editPalettesEl,
   editRulesEl,
@@ -20,7 +21,13 @@ import { render } from "./render";
 import { createRulesEditor } from "./rules-ui";
 import { SIDE_NAMES, boardFlipped, edit, state } from "./store";
 import type { EditBrush } from "./store";
-import { PIECE_TYPES, SIDES } from "./types";
+import {
+  NEUTRAL_PIECE_TYPES,
+  PIECE_TYPES,
+  PIECE_YONG,
+  SIDE_NEUTRAL,
+  SIDES,
+} from "./types";
 import type { Side } from "./types";
 
 export const paletteButtons: { el: HTMLButtonElement; brush: EditBrush }[] = [];
@@ -58,6 +65,35 @@ export function setupEditPalette(): void {
       palettes[side].append(button);
       paletteButtons.push({ el: button, brush: { kind: "piece", side, type } });
     }
+  }
+
+  // 中立棋子：不属于任何一方，不参与行棋，只能通过编辑摆放或 FEN 载入
+  for (const type of NEUTRAL_PIECE_TYPES) {
+    const { label } = createPiece(
+      SIDE_NEUTRAL,
+      type,
+      0,
+      0,
+      PIECE_ID_PREFIX.palette,
+    );
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "edit-piece edit-piece--neutral";
+    button.textContent = label;
+    button.title =
+      type === PIECE_YONG
+        ? "俑·中立棋子，可被双方吃掉（可拖到棋盘）"
+        : "墩·中立棋子，不可被吃（可拖到棋盘）";
+    button.dataset.side = SIDE_NEUTRAL;
+    button.dataset.type = type;
+    button.setAttribute(ARIA.pressed, "false");
+    const brush = { kind: "piece", side: SIDE_NEUTRAL, type } as const;
+    button.addEventListener("click", () => {
+      edit.brush = brush;
+      syncEditBrush();
+    });
+    editPaletteNeutral.append(button);
+    paletteButtons.push({ el: button, brush });
   }
 }
 

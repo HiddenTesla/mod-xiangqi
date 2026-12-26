@@ -3,11 +3,20 @@
 import {
   PIECE_CANNON,
   PIECE_CHARIOT,
+  PIECE_DUN,
   PIECE_HORSE,
+  PIECE_YONG,
   SIDE_BLACK,
+  SIDE_NEUTRAL,
   SIDE_RED,
 } from "./types";
-import type { PieceType, Side } from "./types";
+import type {
+  NeutralPieceType,
+  PieceSide,
+  PieceType,
+  PlayerPieceType,
+  Side,
+} from "./types";
 
 export type BlackCannonGlyph = "pao" | "pao2" | "bao";
 
@@ -36,7 +45,7 @@ const BLACK_CANNON_STORAGE_KEY = "xiangqi.blackCannon";
 // 黑方炮由「黑方炮的写法」单独控制（砲不视作繁体），不走这套繁简表。
 const SCRIPT_LABELS: Record<
   PieceScript,
-  Record<Side, Record<PieceType, string>>
+  Record<Side, Record<PlayerPieceType, string>>
 > = {
   traditional: {
     [SIDE_RED]: {
@@ -87,6 +96,12 @@ const RADICAL_LABELS: Record<
 > = {
   traditional: { chariot: "俥", horse: "傌" },
   simplified: { chariot: "伡", horse: "㐷" },
+};
+
+// 中立棋子用字不受繁简与红方单人旁方案影响。
+const NEUTRAL_LABELS: Record<NeutralPieceType, string> = {
+  [PIECE_YONG]: "俑",
+  [PIECE_DUN]: "墩",
 };
 
 function readTraditional(): boolean {
@@ -181,9 +196,13 @@ export function setBlackCannonGlyph(glyph: BlackCannonGlyph): void {
 }
 
 // 按当前用字方案取棋子的显示文字。
+// 中立棋子固定用「俑」「墩」；
 // 黑方炮只受「黑方炮的写法」影响（砲不随繁简变化）；
 // 红方车马按「繁简 × 单人旁」四种组合取字。
-export function getPieceLabel(side: Side, type: PieceType): string {
+export function getPieceLabel(side: PieceSide, type: PieceType): string {
+  if (side === SIDE_NEUTRAL || type === PIECE_YONG || type === PIECE_DUN) {
+    return NEUTRAL_LABELS[type === PIECE_DUN ? PIECE_DUN : PIECE_YONG];
+  }
   if (side === SIDE_BLACK && type === PIECE_CANNON) {
     return getBlackCannonOption(blackCannonGlyph).label;
   }

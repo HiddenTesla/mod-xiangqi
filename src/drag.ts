@@ -10,8 +10,8 @@ import { makeMove } from "./moves";
 import { render } from "./render";
 import { isGameOver } from "./status";
 import { edit, isSameCell, state } from "./store";
-import { SIDE_BLACK, SIDE_RED } from "./types";
-import type { Cell, PieceType, Side } from "./types";
+import { SIDE_BLACK, SIDE_NEUTRAL, SIDE_RED } from "./types";
+import type { Cell, PieceSide, PieceType } from "./types";
 
 // 拖曳来源：棋盘上的棋子，或编辑面板棋盒（调色板）里的棋子
 type DragSource =
@@ -19,11 +19,11 @@ type DragSource =
       kind: "piece";
       pieceId: string;
       from: Cell;
-      side: Side;
+      side: PieceSide;
       type: PieceType;
       label: string;
     }
-  | { kind: "palette"; side: Side; type: PieceType; label: string };
+  | { kind: "palette"; side: PieceSide; type: PieceType; label: string };
 
 interface DragState {
   pointerId: number;
@@ -64,7 +64,14 @@ export function handleBoardPointerDown(event: PointerEvent): void {
   if (!piece) return;
 
   if (!edit.active) {
-    if (isGameOver() || state.thinking || piece.side !== state.turn) return;
+    if (
+      isGameOver() ||
+      state.thinking ||
+      piece.side === SIDE_NEUTRAL ||
+      piece.side !== state.turn
+    ) {
+      return;
+    }
   }
 
   const pieceEl = findPieceEl(piece.id);
@@ -92,7 +99,7 @@ export function handlePalettePointerDown(event: PointerEvent): void {
   if (!button) return;
 
   const { side, type } = button.dataset;
-  if (side !== SIDE_RED && side !== SIDE_BLACK) return;
+  if (side !== SIDE_RED && side !== SIDE_BLACK && side !== SIDE_NEUTRAL) return;
   if (!type) return;
 
   startPendingDrag(
