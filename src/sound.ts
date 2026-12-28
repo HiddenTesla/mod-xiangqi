@@ -1,7 +1,13 @@
 // 行棋与终局音效：全部用 Web Audio 实时合成（短噪声 + 木质共振 / 锣声 / 双音），
 // 不引入任何音频文件，也不外链外部资源。
 
-export type SoundKind = "move" | "capture" | "checkmate" | "draw";
+export type SoundKind =
+  | "move"
+  | "capture"
+  | "check"
+  | "illegal"
+  | "checkmate"
+  | "draw";
 
 let audioContext: AudioContext | null = null;
 // 总音量，避免落子声过大
@@ -128,7 +134,55 @@ function playDrawTones(ctx: AudioContext, out: AudioNode, start: number): void {
   }
 }
 
-// 播报音效：走子 / 吃子 / 将杀（含困毙）/ 和棋
+// 将军：两声清晰上扬的提示音，与落子木声区分
+function playCheckTones(ctx: AudioContext, out: AudioNode, start: number): void {
+  const notes = [
+    { frequency: 740, delay: 0 },
+    { frequency: 988, delay: 0.11 },
+  ];
+  for (const note of notes) {
+    const at = start + note.delay;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(note.frequency, at);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.18, at + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.17);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(at);
+    osc.stop(at + 0.18);
+  }
+}
+
+// 送将：两声短促下行音，提示这步棋不能执行
+function playIllegalMoveTones(
+  ctx: AudioContext,
+  out: AudioNode,
+  start: number,
+): void {
+  const notes = [
+    { frequency: 370, delay: 0 },
+    { frequency: 247, delay: 0.1 },
+  ];
+  for (const note of notes) {
+    const at = start + note.delay;
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(note.frequency, at);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.42, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(at);
+    osc.stop(at + 0.15);
+  }
+}
+
+// 播报音效：走子 / 吃子 / 将军 / 送将 / 将杀（含困毙）/ 和棋
 export function playSound(kind: SoundKind = "move"): void {
   const ctx = ensureContext();
   if (!ctx || !masterGain) return;
@@ -146,6 +200,12 @@ export function playSound(kind: SoundKind = "move"): void {
   switch (kind) {
     case "capture":
       playKnock(ctx, masterGain, now, true);
+      break;
+    case "check":
+      playCheckTones(ctx, masterGain, now);
+      break;
+    case "illegal":
+      playIllegalMoveTones(ctx, masterGain, now);
       break;
     case "checkmate":
       // 落子的闷响 + 一声余音很长的锣
