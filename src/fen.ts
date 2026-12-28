@@ -1,17 +1,27 @@
 // FEN 棋谱（中国象棋标准 FEN，兼容 UCCI / X-FEN 子力布局部分）。
 // 例：rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1
+// 中立棋子扩展：y = 俑（可被吃），d = 墩（不可被吃），不区分红黑。
 import { COLS, ROWS, createPiece } from "./board";
-import { SIDE_BLACK, SIDE_RED } from "./types";
+import { SIDE_BLACK, SIDE_NEUTRAL, SIDE_RED } from "./types";
 import {
   PIECE_ADVISOR,
   PIECE_CANNON,
   PIECE_CHARIOT,
+  PIECE_DUN,
   PIECE_ELEPHANT,
   PIECE_GENERAL,
   PIECE_HORSE,
   PIECE_SOLDIER,
+  PIECE_YONG,
 } from "./types";
-import type { Grid, Piece, PieceType, Side } from "./types";
+import type {
+  Grid,
+  NeutralPieceType,
+  Piece,
+  PieceType,
+  PlayerPieceType,
+  Side,
+} from "./types";
 
 const TYPE_TO_LETTER: Record<PieceType, string> = {
   general: "k",
@@ -21,9 +31,11 @@ const TYPE_TO_LETTER: Record<PieceType, string> = {
   chariot: "r",
   cannon: "c",
   soldier: "p",
+  yong: "y",
+  dun: "d",
 };
 
-const LETTER_TO_TYPE: Record<string, PieceType> = {
+const LETTER_TO_TYPE: Record<string, PlayerPieceType> = {
   k: PIECE_GENERAL,
   a: PIECE_ADVISOR,
   b: PIECE_ELEPHANT,
@@ -31,6 +43,11 @@ const LETTER_TO_TYPE: Record<string, PieceType> = {
   r: PIECE_CHARIOT,
   c: PIECE_CANNON,
   p: PIECE_SOLDIER,
+};
+
+const NEUTRAL_LETTER_TO_TYPE: Record<string, NeutralPieceType> = {
+  y: PIECE_YONG,
+  d: PIECE_DUN,
 };
 
 // 行优先第 0 行是黑方底线，与 FEN 的书写顺序一致。
@@ -52,7 +69,12 @@ export function toFen(grid: Grid, turn: Side): string {
         empty = 0;
       }
       const letter = TYPE_TO_LETTER[piece.type];
-      rank += piece.side === SIDE_RED ? letter.toUpperCase() : letter;
+      rank +=
+        piece.side === SIDE_NEUTRAL
+          ? letter
+          : piece.side === SIDE_RED
+            ? letter.toUpperCase()
+            : letter;
     }
 
     if (empty > 0) rank += String(empty);
@@ -89,16 +111,34 @@ export function parseFen(input: string): ParseFenResult {
         continue;
       }
 
-      const type = LETTER_TO_TYPE[ch.toLowerCase()];
-      if (!type) {
+      const lower = ch.toLowerCase();
+      const neutralType = NEUTRAL_LETTER_TO_TYPE[lower];
+      const type = LETTER_TO_TYPE[lower];
+      if (!neutralType && !type) {
         return { ok: false, error: `第 ${row + 1} 行含非法字符「${ch}」` };
       }
       if (col >= COLS) {
         return { ok: false, error: `第 ${row + 1} 行超过 ${COLS} 列` };
       }
 
-      const side: Side = ch === ch.toUpperCase() ? SIDE_RED : SIDE_BLACK;
-      grid[row][col] = createPiece(side, type, col, row, `fen-${seq++}`);
+      if (neutralType) {
+        grid[row][col] = createPiece(
+          SIDE_NEUTRAL,
+          neutralType,
+          col,
+          row,
+          `fen-${seq++}`,
+        );
+      } else {
+        const side: Side = ch === ch.toUpperCase() ? SIDE_RED : SIDE_BLACK;
+        grid[row][col] = createPiece(
+          side,
+          type as PlayerPieceType,
+          col,
+          row,
+          `fen-${seq++}`,
+        );
+      }
       col += 1;
     }
 

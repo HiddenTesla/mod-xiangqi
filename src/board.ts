@@ -1,7 +1,16 @@
 // 棋盘几何与初始布局定义。
 // 坐标系统：以「格」为单位归一化，CELL 为每格在 SVG 中的用户单位长度。
 import { getPieceLabel } from "./glyphs";
-import type { Piece, PieceType, Side } from "./types";
+import type {
+  NeutralPiece,
+  NeutralPieceType,
+  Piece,
+  PieceSide,
+  PieceType,
+  PlayerPiece,
+  PlayerPieceType,
+  Side,
+} from "./types";
 import {
   PIECE_ADVISOR,
   PIECE_CANNON,
@@ -11,6 +20,7 @@ import {
   PIECE_HORSE,
   PIECE_SOLDIER,
   SIDE_BLACK,
+  SIDE_NEUTRAL,
   SIDE_RED,
 } from "./types";
 
@@ -37,12 +47,13 @@ export function toSvgY(row: number): number {
   return Y0 + row * CELL;
 }
 
-const SIDE_NAMES: Record<Side, string> = {
+const PIECE_SIDE_NAMES: Record<PieceSide, string> = {
   red: "红",
   black: "黑",
+  neutral: "中立",
 };
 
-const BACK_ROW: PieceType[] = [
+const BACK_ROW: PlayerPieceType[] = [
   PIECE_CHARIOT,
   PIECE_HORSE,
   PIECE_ELEPHANT,
@@ -54,31 +65,59 @@ const BACK_ROW: PieceType[] = [
   PIECE_CHARIOT,
 ];
 
-// 生成单个棋子（初始布局与 FEN 导入共用）。
+// 生成单个棋子（初始布局、编辑摆放与 FEN 导入共用）。
 export function createPiece(
   side: Side,
+  type: PlayerPieceType,
+  col: number,
+  row: number,
+  id: string,
+): PlayerPiece;
+export function createPiece(
+  side: typeof SIDE_NEUTRAL,
+  type: NeutralPieceType,
+  col: number,
+  row: number,
+  id: string,
+): NeutralPiece;
+export function createPiece(
+  side: PieceSide,
+  type: PieceType,
+  col: number,
+  row: number,
+  id: string,
+): Piece;
+export function createPiece(
+  side: PieceSide,
   type: PieceType,
   col: number,
   row: number,
   id: string,
 ): Piece {
-  return {
+  const base = {
     id,
-    side,
-    type,
     col,
     row,
     label: getPieceLabel(side, type),
-    sideName: SIDE_NAMES[side],
+    sideName: PIECE_SIDE_NAMES[side],
   };
+  if (side === SIDE_NEUTRAL) {
+    return { ...base, side, type: type as NeutralPieceType };
+  }
+  return { ...base, side, type: type as PlayerPieceType };
 }
 
 // 生成初始局面。黑方在上（row 0），红方在下（row 9）。
-export function createInitialPosition(): Piece[] {
-  const pieces: Piece[] = [];
+export function createInitialPosition(): PlayerPiece[] {
+  const pieces: PlayerPiece[] = [];
   let seq = 0;
 
-  const add = (side: Side, type: PieceType, col: number, row: number): void => {
+  const add = (
+    side: Side,
+    type: PlayerPieceType,
+    col: number,
+    row: number,
+  ): void => {
     pieces.push(createPiece(side, type, col, row, `${side}-${type}-${seq++}`));
   };
 

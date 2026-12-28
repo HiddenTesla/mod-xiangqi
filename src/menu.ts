@@ -30,8 +30,8 @@ import {
 } from "./glyphs";
 import { render } from "./render";
 import { SIDE_NAMES, state } from "./store";
-import { SIDE_BLACK, SIDE_RED } from "./types";
-import type { PieceType } from "./types";
+import { PIECE_YONG, SIDE_BLACK, SIDE_NEUTRAL, SIDE_RED } from "./types";
+import type { PieceSide, PieceType } from "./types";
 
 interface AppearanceDialogHandle {
   open(): void;
@@ -55,12 +55,24 @@ function refreshPieceGlyphs(): void {
   );
   for (const button of buttons) {
     const { side, type } = button.dataset;
-    if (side !== SIDE_RED && side !== SIDE_BLACK) continue;
-    if (!type) continue;
-    const label = getPieceLabel(side, type as PieceType);
+    if (!side || !type) continue;
+    if (side !== SIDE_RED && side !== SIDE_BLACK && side !== SIDE_NEUTRAL) {
+      continue;
+    }
+    const sideValue: PieceSide = side;
+    const typeValue = type as PieceType;
+    const label = getPieceLabel(sideValue, typeValue);
     const suffix = button.closest("#piece-menu") ? "" : "（可拖到棋盘）";
     button.textContent = label;
-    button.title = `${SIDE_NAMES[side]}${label}${suffix}`;
+    if (sideValue === SIDE_NEUTRAL) {
+      const note =
+        typeValue === PIECE_YONG
+          ? "俑·中立棋子，可被双方吃掉"
+          : "墩·中立棋子，不可被吃";
+      button.title = `${note}${suffix}`;
+    } else {
+      button.title = `${SIDE_NAMES[sideValue]}${label}${suffix}`;
+    }
   }
 
   render();

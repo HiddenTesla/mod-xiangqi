@@ -2,8 +2,8 @@
 // 纯本地计算、不联网，由 src/ai-worker.ts 在 Web Worker 中调用，
 // 也可在主线程同步调用（Worker 不可用时兜底）。
 import { COLS, ROWS, createInitialPosition } from "./board";
-import { SIDE_RED } from "./types";
-import type { GameRules, Grid, PieceType, Side } from "./types";
+import { PIECE_YONG, SIDE_NEUTRAL, SIDE_RED } from "./types";
+import type { GameRules, Grid, PlayerPieceType, Side } from "./types";
 
 const SIZE = COLS * ROWS;
 const MAX_PLY = 64;
@@ -20,8 +20,11 @@ const HORSE = 4;
 const CHARIOT = 5;
 const CANNON = 6;
 const SOLDIER = 7;
+// 中立棋子编码（不属于红黑任何一方）
+const YONG = 8; // 俑：可被吃
+const DUN = 9; // 墩：不可被吃
 
-const CODE_BY_TYPE: Record<PieceType, number> = {
+const CODE_BY_TYPE: Record<PlayerPieceType, number> = {
   general: GENERAL,
   advisor: ADVISOR,
   elephant: ELEPHANT,
@@ -31,8 +34,9 @@ const CODE_BY_TYPE: Record<PieceType, number> = {
   soldier: SOLDIER,
 };
 
-// 子力价值，下标即兵种编码（将/帥由将杀判定体现，不参与子力比较）
-const VALUES = [0, 0, 200, 200, 420, 900, 450, 100];
+// 子力价值，下标即兵种编码（将/帥由将杀判定体现，不参与子力比较）。
+// 中立棋子不参与子力得失：俑只给很小的吃子排序分，墩不可被吃。
+const VALUES = [0, 0, 200, 200, 420, 900, 450, 100, 60, 0];
 
 const ORTHOGONAL_DIRS = [
   [1, 0],
@@ -504,6 +508,10 @@ function toPosition(grid: Grid): Int8Array {
     for (let col = 0; col < COLS; col++) {
       const piece = grid[row][col];
       if (!piece) continue;
+      if (piece.side === SIDE_NEUTRAL) {
+        pos[row * COLS + col] = piece.type === PIECE_YONG ? YONG : DUN;
+        continue;
+      }
       const code = CODE_BY_TYPE[piece.type];
       pos[row * COLS + col] = piece.side === SIDE_RED ? code : -code;
     }
@@ -541,7 +549,7 @@ const POSITION_BONUS: Record<number, (row: number, col: number) => number> = {
 };
 
 // 攻击力评估用的棋子价值（将/帥不参与吃子交换，给一个很高的值）
-const ATTACK_VALUE = [0, 1200, 200, 200, 420, 900, 450, 100];
+const ATTACK_VALUE = [0, 1200, 200, 200, 420, 900, 450, 100, 60, 0];
 const ATTACK_NONE = 1 << 29;
 // 攻击力表复用缓冲：索引 0 = 红方，1 = 黑方
 const ATTACK_MAPS = [new Int32Array(SIZE), new Int32Array(SIZE)];
@@ -565,7 +573,7 @@ function markAttacks(
 
   for (let from = 0; from < SIZE; from++) {
     const value = pos[from];
-    if (value === 0 || sideOf(value) !== side) continue;
+    if (value === 0 || isNeutralCode(value) || sideOf(value) !== side) continue;
     const type = value > 0 ? value : -value;
     const attack = ATTACK_VALUE[type];
     const row = (from / COLS) | 0;
@@ -691,7 +699,7 @@ function evaluatePosition(
   let score = 0;
   for (let index = 0; index < SIZE; index++) {
     const value = pos[index];
-    if (!value) continue;
+    if (!value || isNeutralCode(value)) continue;
     const type = value > 0 ? value : -value;
     const row = (index / COLS) | 0;
     const col = index % COLS;
@@ -759,13 +767,16 @@ function nextKey(): number {
   return seed | 0;
 }
 
-const ZOBRIST_PIECE = new Int32Array(14 * SIZE);
+// 7 种兵种 × 红黑（14）+ 2 种中立棋子（俑/墩）
+const ZOBRIST_PIECE = new Int32Array(16 * SIZE);
 for (let i = 0; i < ZOBRIST_PIECE.length; i++) ZOBRIST_PIECE[i] = nextKey();
 const ZOBRIST_SIDE = nextKey();
 const ZOBRIST_RULES = Array.from({ length: 8 }, () => nextKey());
 
-// 棋子编码 -> Zobrist 表基址（7 种兵种 × 红黑）
+// 棋子编码 -> Zobrist 表基址（7 种兵种 × 红黑 + 2 种中立）
 function pieceKeyBase(value: number): number {
+  if (value === YONG) return 14 * SIZE;
+  if (value === DUN) return 15 * SIZE;
   const type = value > 0 ? value : -value;
   return ((type - 1) * 2 + (value > 0 ? 0 : 1)) * SIZE;
 }
@@ -803,8 +814,22 @@ function inBoard(row: number, col: number): boolean {
   return row >= 0 && row < ROWS && col >= 0 && col < COLS;
 }
 
-function sideOf(value: number): 1 | -1 {
+function isNeutralCode(value: number): boolean {
+  return value === YONG || value === DUN;
+}
+
+// 中立棋子没有行棋方，返回 0
+function sideOf(value: number): 1 | -1 | 0 {
+  if (isNeutralCode(value)) return 0;
   return value > 0 ? 1 : -1;
+}
+
+// 能否吃掉目标：对方棋子或可被双方吃掉的中立棋子「俑」；「墩」不可被吃
+function canCapture(target: number, side: 1 | -1): boolean {
+  if (target === 0) return false;
+  if (target === YONG) return true;
+  if (target === DUN) return false;
+  return sideOf(target) !== side;
 }
 
 // target 是否被 bySide 一方攻击（用于判断己方将/帥是否被将军）
@@ -1066,7 +1091,7 @@ class Search {
 
       const add = (toRow: number, toCol: number): void => {
         const target = pos[toRow * COLS + toCol];
-        if (target !== 0 && sideOf(target) === side) return;
+        if (target !== 0 && !canCapture(target, side)) return;
         moves.push(base + toRow * COLS + toCol);
       };
 
@@ -1142,7 +1167,7 @@ class Search {
               if (target === 0) {
                 moves.push(base + toRow * COLS + toCol);
               } else {
-                if (sideOf(target) !== side) {
+                if (canCapture(target, side)) {
                   moves.push(base + toRow * COLS + toCol);
                 }
                 break;
@@ -1167,7 +1192,7 @@ class Search {
                   screen = true;
                 }
               } else if (target !== 0) {
-                if (sideOf(target) !== side) {
+                if (canCapture(target, side)) {
                   moves.push(base + toRow * COLS + toCol);
                 }
                 break;

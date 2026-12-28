@@ -16,12 +16,13 @@ import { getMoveHints } from "./rules";
 import { playSound } from "./sound";
 import { isGameOver } from "./status";
 import { edit, state } from "./store";
+import { SIDE_NEUTRAL } from "./types";
 import type { Cell } from "./types";
 
 export function selectPiece(cell: Cell): void {
   if (state.thinking) return;
   const piece = state.grid[cell.row][cell.col];
-  if (!piece) return;
+  if (!piece || piece.side === SIDE_NEUTRAL) return;
 
   cancelHint();
   clearHintTimer();

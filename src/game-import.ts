@@ -37,6 +37,7 @@ import {
   END_MUTUAL_CHECK,
   END_REPETITION,
   PIECE_GENERAL,
+  SIDE_NEUTRAL,
   SIDE_RED,
 } from "./types";
 import type { GameRules, Grid, MoveRecord, Side } from "./types";
@@ -188,6 +189,9 @@ function replayMoves(
     const piece = grid[from.row][from.col];
     if (!piece) {
       return { ok: false, error: `${label}：起点没有棋子` };
+    }
+    if (piece.side === SIDE_NEUTRAL) {
+      return { ok: false, error: `${label}：中立棋子不能移动` };
     }
     if (piece.side !== turn) {
       return { ok: false, error: `${label}：该步应由${SIDE_NAMES[turn]}走棋` };
@@ -415,7 +419,13 @@ function startWarnings(fen: string): string[] {
   const counts = { red: 0, black: 0 };
   for (const row of parsed.grid) {
     for (const piece of row) {
-      if (piece?.type === PIECE_GENERAL) counts[piece.side] += 1;
+      if (
+        piece &&
+        piece.side !== SIDE_NEUTRAL &&
+        piece.type === PIECE_GENERAL
+      ) {
+        counts[piece.side] += 1;
+      }
     }
   }
 

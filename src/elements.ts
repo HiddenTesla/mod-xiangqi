@@ -51,6 +51,9 @@ export const editPaletteRed = requireElement<HTMLElement>("#edit-palette-red");
 export const editPaletteBlack = requireElement<HTMLElement>(
   "#edit-palette-black",
 );
+export const editPaletteNeutral = requireElement<HTMLElement>(
+  "#edit-palette-neutral",
+);
 export const editEraseBtn = requireElement<HTMLButtonElement>("#edit-erase");
 export const editClearBtn = requireElement<HTMLButtonElement>("#edit-clear");
 export const editInitialBtn = requireElement<HTMLButtonElement>(

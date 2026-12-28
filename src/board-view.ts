@@ -16,7 +16,13 @@ import {
   terminalEffectShown,
 } from "./store";
 import type { MoveHint, Piece } from "./types";
-import { END_CHECKMATE, END_DRAW, END_STALEMATE, PIECE_GENERAL } from "./types";
+import {
+  END_CHECKMATE,
+  END_DRAW,
+  END_STALEMATE,
+  PIECE_GENERAL,
+  SIDE_NEUTRAL,
+} from "./types";
 import { closePieceMenu } from "./edit-mode";
 
 let markersEl: HTMLElement;
@@ -70,7 +76,10 @@ export function createPieceEl(piece: Piece): HTMLElement {
   el.dataset.type = piece.type;
   el.style.left = `${displayX(piece.col)}%`;
   el.style.top = `${displayY(piece.row)}%`;
-  el.title = `${piece.sideName}方${label}`;
+  el.title =
+    piece.side === SIDE_NEUTRAL
+      ? `中立棋子·${label}`
+      : `${piece.sideName}方${label}`;
 
   if (isSameCell(state.selected, piece)) {
     el.classList.add("piece--selected");
@@ -199,7 +208,7 @@ function createSuggestionEls(): HTMLElement[] {
 
   const els: HTMLElement[] = [from, to];
   const piece = state.grid[suggestion.from.row][suggestion.from.col];
-  if (piece) {
+  if (piece && piece.side !== SIDE_NEUTRAL) {
     const text = formatMove(
       state.grid,
       piece,

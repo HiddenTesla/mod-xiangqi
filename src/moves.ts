@@ -12,12 +12,18 @@ import { endReplay } from "./replay";
 import { isInCheck, otherSide, getPositionKey } from "./rules";
 import { evaluatePosition } from "./status";
 import { edit, resetTerminalEffect, state } from "./store";
-import { SIDE_BLACK, SIDE_RED, PIECE_GENERAL, END_CAPTURE } from "./types";
+import {
+  SIDE_BLACK,
+  SIDE_NEUTRAL,
+  SIDE_RED,
+  PIECE_GENERAL,
+  END_CAPTURE,
+} from "./types";
 import type { Cell } from "./types";
 
 export function makeMove(from: Cell, to: Cell): void {
   const piece = state.grid[from.row][from.col];
-  if (!piece) return;
+  if (!piece || piece.side === SIDE_NEUTRAL) return;
 
   cancelHint();
   // 新的一步：允许将杀/欠行特效重新播放
